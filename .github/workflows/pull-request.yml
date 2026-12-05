@@ -9,12 +9,68 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Detects which areas a PR touches so unrelated jobs are skipped. Skipped
+  # jobs count as success for the aggregate CI job below, so the required
+  # check still resolves (workflow-level `paths:` would leave it pending).
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    outputs:
+      core: ${{ steps.filter.outputs.core }}
+      ts: ${{ steps.filter.outputs.ts }}
+      e2e: ${{ steps.filter.outputs.e2e }}
+      fmt: ${{ steps.filter.outputs.fmt }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Filter changed paths
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            shared: &shared
+              - .github/workflows/pull-request.yml
+              - package.json
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
+              - .prototools
+              - turbo.json
+            core:
+              - *shared
+              - apps/core/**
+              - Cargo.*
+            ts:
+              - *shared
+              - apps/ui/**
+              - apps/e2e/**
+              - packages/**
+              - tsconfig.json
+            e2e:
+              - *shared
+              - apps/**
+              - packages/**
+              - Cargo.*
+              - docker-compose.e2e.yml
+              - .dockerignore
+            fmt:
+              - .github/workflows/pull-request.yml
+              - package.json
+              - pnpm-lock.yaml
+              - prettier.config.js
+              - .prettierignore
+              - "**/*.{ts,tsx,md}"
+
   build:
     name: Build
+    needs: changes
+    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.ts == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # `pnpm build` (turbo) compiles the Rust core too, so we need node + pnpm
       # + rust — proto provides all three from .prototools.
@@ -30,15 +86,21 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
-      - name: Build packages
-        run: pnpm build
+      # Only build workspace packages changed since the PR base (and their
+      # dependents); turbo reads GITHUB_BASE_REF to find it.
+      - name: Build affected packages
+        run: pnpm build --affected
 
   lint:
     name: Lint
+    needs: changes
+    if: needs.changes.outputs.ts == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
 
@@ -50,11 +112,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
-      - name: Run linters
-        run: pnpm lint
+      - name: Lint affected packages
+        run: pnpm lint --affected
 
   prettier:
     name: Prettier
+    needs: changes
+    if: needs.changes.outputs.fmt == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -75,10 +139,14 @@ jobs:
 
   typecheck:
     name: Typecheck
+    needs: changes
+    if: needs.changes.outputs.ts == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
 
@@ -90,11 +158,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
-      - name: Typecheck all packages
-        run: pnpm -r typecheck
+      - name: Typecheck affected packages
+        run: pnpm typecheck --affected
 
   core-test:
     name: Core test
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -114,6 +184,8 @@ jobs:
 
   e2e:
     name: E2E test
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -154,7 +226,7 @@ jobs:
     name: CI
     runs-on: ubuntu-latest
     if: always()
-    needs: [build, lint, prettier, typecheck, core-test, e2e]
+    needs: [changes, build, lint, prettier, typecheck, core-test, e2e]
     steps:
       - name: Fail if any job failed or was cancelled
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
