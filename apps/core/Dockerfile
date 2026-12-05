@@ -20,8 +20,8 @@ FROM debian:trixie-slim
 
 WORKDIR /usr/src/app
 
-# Install iptables (required for firewall functionality)
-RUN apt update && apt install -y iptables && rm -rf /var/lib/apt/lists/*
+# Install iptables (required for firewall functionality) and CA roots (reqwest 0.13 uses the system trust store)
+RUN apt update && apt install -y iptables ca-certificates && rm -rf /var/lib/apt/lists/*
 
 # Copy the binary from builder
 COPY --from=builder /usr/src/app/target/release/banalize-core /usr/local/bin/banalize-core
