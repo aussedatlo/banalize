@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "monocart-coverage-reports": "^3.2.1",
     "typescript": "^6.0.3"
   }
