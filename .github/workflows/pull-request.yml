@@ -2,6 +2,11 @@ name: Pull Request CI
 
 on:
   pull_request:
+  # Runs on main too so caches (pnpm, cargo, Docker layers, Playwright) are
+  # saved where every PR can read them; PR-scoped caches aren't shared.
+  push:
+    branches:
+      - main
 
 # Cancel superseded runs for the same PR.
 concurrency:
@@ -86,10 +91,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
-      # Only build workspace packages changed since the PR base (and their
-      # dependents); turbo reads GITHUB_BASE_REF to find it.
+      # On PRs, only build workspace packages changed since the base (and
+      # their dependents); turbo reads GITHUB_BASE_REF to find it.
       - name: Build affected packages
-        run: pnpm build --affected
+        run: pnpm build ${{ github.event_name == 'pull_request' && '--affected' || '' }}
 
   lint:
     name: Lint
@@ -113,7 +118,7 @@ jobs:
         run: pnpm install
 
       - name: Lint affected packages
-        run: pnpm lint --affected
+        run: pnpm lint ${{ github.event_name == 'pull_request' && '--affected' || '' }}
 
   prettier:
     name: Prettier
@@ -159,7 +164,7 @@ jobs:
         run: pnpm install
 
       - name: Typecheck affected packages
-        run: pnpm typecheck --affected
+        run: pnpm typecheck ${{ github.event_name == 'pull_request' && '--affected' || '' }}
 
   core-test:
     name: Core test
@@ -201,16 +206,49 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
+      - name: Get Playwright version
+        id: playwright
+        run: echo "version=$(pnpm --filter=@banalize/e2e exec playwright --version | tail -1 | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browser
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
       - name: Install Playwright browser
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm --filter=@banalize/e2e exec playwright install --with-deps chromium
 
+      # The browser binary is cached, but its apt packages are not.
+      - name: Install Playwright system deps
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter=@banalize/e2e exec playwright install-deps chromium
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       # Pre-build the Docker images so the run stays within Playwright's
-      # webServer start timeout (ubuntu-latest ships Docker + Compose v2).
+      # webServer start timeout. Layers come from the GitHub Actions cache
+      # (one scope per image); only main writes it, PRs only read.
       - name: Build e2e stack images
-        run: docker compose -f docker-compose.e2e.yml build
+        uses: docker/bake-action@v6
+        with:
+          source: .
+          files: docker-compose.e2e.yml
+          load: true
+          set: |
+            core.cache-from=type=gha,scope=e2e-core
+            ui.cache-from=type=gha,scope=e2e-ui
+            ${{ github.event_name == 'push' && 'core.cache-to=type=gha,scope=e2e-core,mode=max' || '' }}
+            ${{ github.event_name == 'push' && 'ui.cache-to=type=gha,scope=e2e-ui,mode=max' || '' }}
 
       - name: Run Playwright e2e tests
         run: pnpm e2e test
+        env:
+          # Images were built above; don't rebuild them in start-servers.sh.
+          E2E_SKIP_BUILD: "1"
 
       - name: Upload Playwright report
         if: failure()

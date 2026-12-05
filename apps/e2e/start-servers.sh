@@ -27,4 +27,10 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 echo "Starting e2e stack (core:6042, ui:6043)${CORE_COVERAGE:+ [core coverage]}..."
-docker compose "${COMPOSE_ARGS[@]}" up --build
+# CI pre-builds the images with a layer cache (E2E_SKIP_BUILD=1).
+BUILD_FLAG=--build
+if [ "${E2E_SKIP_BUILD:-}" = "1" ]; then
+  BUILD_FLAG=--no-build
+fi
+
+docker compose "${COMPOSE_ARGS[@]}" up "$BUILD_FLAG"
