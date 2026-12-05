@@ -17,6 +17,6 @@
     "@playwright/test": "^1.65.0",
     "@types/node": "^26.6.6",
     "monocart-coverage-reports": "^3.2.1",
-    "typescript": "^6.0.3"
+    "typescript": "^7.0.2"
   }
 }
