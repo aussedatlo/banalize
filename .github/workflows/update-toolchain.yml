@@ -1,0 +1,116 @@
+name: Update toolchain
+
+# Weekly bump of the proto toolchain (.prototools), mirrored into every other
+# place that pins the same versions, opened as a single PR against main.
+# Dependabot has no proto ecosystem, so this fills the gap.
+on:
+  schedule:
+    - cron: "0 6 * * 0" # Sunday, before the 07:00 Paris dependabot run
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-toolchain
+
+env:
+  BRANCH: chore/update-toolchain
+
+jobs:
+  update:
+    name: Update toolchain
+    runs-on: ubuntu-latest
+    steps:
+      # GITHUB_TOKEN can neither push .github/workflows changes nor trigger
+      # pull-request.yml on the PR it opens, so a PAT is required: fine-grained,
+      # this repo only, with Contents + Pull requests + Workflows read/write.
+      - name: Check token
+        env:
+          TOKEN: ${{ secrets.TOOLCHAIN_PR_TOKEN }}
+        run: |
+          [ -n "$TOKEN" ] || { echo "::error::TOOLCHAIN_PR_TOKEN secret is not set"; exit 1; }
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.TOOLCHAIN_PR_TOKEN }}
+
+      - name: Setup proto
+        uses: "moonrepo/setup-proto@v0"
+
+      - name: Bump .prototools
+        id: bump
+        run: |
+          get() { sed -nE "s/^$1 = \"([^\"]+)\"/\1/p" .prototools; }
+          tools="node npm pnpm rust"
+          for t in $tools; do declare "old_$t=$(get $t)"; done
+
+          proto outdated --update --yes
+
+          summary="| Tool | From | To |\n| --- | --- | --- |\n"
+          for t in $tools; do
+            declare "new_$t=$(get $t)"
+            o="old_$t" n="new_$t"
+            [ "${!o}" != "${!n}" ] && summary+="| $t | ${!o} | ${!n} |\n"
+            echo "old_$t=${!o}" >> "$GITHUB_OUTPUT"
+            echo "new_$t=${!n}" >> "$GITHUB_OUTPUT"
+          done
+          { echo "summary<<EOF"; printf "$summary"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+
+      - name: Sync pinned versions
+        env:
+          OLD_NODE: ${{ steps.bump.outputs.old_node }}
+          NEW_NODE: ${{ steps.bump.outputs.new_node }}
+          NEW_PNPM: ${{ steps.bump.outputs.new_pnpm }}
+          OLD_RUST: ${{ steps.bump.outputs.old_rust }}
+          NEW_RUST: ${{ steps.bump.outputs.new_rust }}
+        run: |
+          # sub <prefix> <old> <new> <files...>
+          sub() {
+            local prefix=$1 old=$2 new=$3; shift 3
+            [ "$old" = "$new" ] || sed -i "s|${prefix}${old//./\\.}\b|${prefix}${new}|g" "$@"
+          }
+          workflows=(.github/workflows/*.yml)
+
+          sub 'node-version: ' "$OLD_NODE" "$NEW_NODE" "${workflows[@]}"
+          sub 'FROM node:' "${OLD_NODE%%.*}" "${NEW_NODE%%.*}" apps/ui/Dockerfile
+          sub 'dtolnay/rust-toolchain@' "$OLD_RUST" "$NEW_RUST" "${workflows[@]}"
+          sub 'FROM rust:' "$OLD_RUST" "$NEW_RUST" apps/core/Dockerfile apps/core/Dockerfile.coverage
+
+          # corepack (UI Dockerfile) reads packageManager, keep it on proto's pnpm
+          jq --arg v "pnpm@$NEW_PNPM" '.packageManager = $v' package.json > package.json.tmp
+          mv package.json.tmp package.json
+
+      - name: Refresh lockfile
+        run: |
+          proto use
+          proto run pnpm -- install --lockfile-only
+
+      - name: Check for changes
+        id: changes
+        run: |
+          git status --short
+          echo "dirty=$([ -n "$(git status --porcelain)" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Commit and open PR
+        if: steps.changes.outputs.dirty == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.TOOLCHAIN_PR_TOKEN }}
+          SUMMARY: ${{ steps.bump.outputs.summary }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -C "$BRANCH"
+          git commit -am "⬆️ (deps): update proto toolchain"
+          git push --force origin "$BRANCH"
+
+          body=$(printf 'Weekly `proto outdated --update` run.\n\n%s\n' "$SUMMARY")
+          if [ "$(gh pr view "$BRANCH" --json state -q .state 2>/dev/null)" = "OPEN" ]; then
+            gh pr edit "$BRANCH" --body "$body"
+          else
+            gh pr create --base main --head "$BRANCH" \
+              --title "⬆️ (deps): update proto toolchain" \
+              --body "$body" --label dependencies
+          fi
