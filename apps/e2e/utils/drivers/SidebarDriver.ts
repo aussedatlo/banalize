@@ -1,12 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 export type Route =
-  | "dashboard"
-  | "configs"
-  | "events"
-  | "offenders"
-  | "notifications"
-  | "logs";
+  "dashboard" | "configs" | "events" | "offenders" | "notifications" | "logs";
 
 /** Drives the left navigation sidebar. */
 export class SidebarDriver {
