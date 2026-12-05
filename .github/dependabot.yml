@@ -16,8 +16,8 @@ updates:
       time: "09:00"
     open-pull-requests-limit: 10
     commit-message:
-      prefix: "chore"
-      include: "scope"
+      prefix: "⬆️ (deps)"
+      prefix-development: "⬆️ (deps-dev)"
     labels:
       - "dependencies"
       - "npm"
@@ -31,8 +31,8 @@ updates:
       time: "09:00"
     open-pull-requests-limit: 10
     commit-message:
-      prefix: "chore"
-      include: "scope"
+      prefix: "⬆️ (deps)"
+      prefix-development: "⬆️ (deps-dev)"
     labels:
       - "dependencies"
       - "rust"
@@ -47,8 +47,7 @@ updates:
       time: "09:00"
     open-pull-requests-limit: 5
     commit-message:
-      prefix: "chore"
-      include: "scope"
+      prefix: "⬆️ (docker)"
     labels:
       - "dependencies"
       - "docker"
