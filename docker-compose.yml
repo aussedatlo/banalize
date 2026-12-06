@@ -1,6 +1,6 @@
 services:
   core:
-    image: banalize-core:0.0.1-beta
+    image: ghcr.io/aussedatlo/banalize-core:${BANALIZE_VERSION:-latest}
     container_name: banalize-core
     restart: unless-stopped
     network_mode: "host"
@@ -22,7 +22,7 @@ services:
       - banalize-data:/var/lib/banalize
 
   ui:
-    image: banalize-ui:0.0.1-beta
+    image: ghcr.io/aussedatlo/banalize-ui:${BANALIZE_VERSION:-latest}
     container_name: banalize-ui
     restart: unless-stopped
     network_mode: "host"

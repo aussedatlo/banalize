@@ -46,7 +46,10 @@ log file → regex match → IP extracted → threshold reached → iptables DRO
 
 The recommended way. Requires `NET_ADMIN` and `NET_RAW` capabilities for iptables.
 
+Images are published to GHCR for `amd64` and `arm64` (`ghcr.io/aussedatlo/banalize-core`, `ghcr.io/aussedatlo/banalize-ui`), tagged `X.Y.Z`, `X.Y`, `X` and `latest`. The compose file uses `latest`; set `BANALIZE_VERSION` (e.g. in a `.env` file) to pin one, like `BANALIZE_VERSION=2` or `BANALIZE_VERSION=2.1.0`.
+
 ```sh
+docker compose pull
 docker compose up -d
 ```
 
@@ -187,6 +190,34 @@ cd apps/core && pnpm test:cov
 ```sh
 docker compose build
 ```
+
+This tags the local build with the GHCR image names, so `docker compose up` runs it until the next `docker compose pull`.
+
+---
+
+## Releasing
+
+Versions follow [SemVer](https://semver.org/); core and UI always share one version. [`CHANGELOG.md`](CHANGELOG.md) and the release notes come from the gitmoji commits on `main` via [git-cliff](https://git-cliff.org/) (`cliff.toml` maps each gitmoji to a section; tests, CI and dependabot commits are left out).
+
+1. Prepare the release PR from an up-to-date, clean checkout:
+
+   ```sh
+   pnpm release 2.1.0        # or 2.1.0-rc.1 for a pre-release
+   ```
+
+   This bumps `apps/core/Cargo.toml`, `Cargo.lock` and the app `package.json` files, regenerates `CHANGELOG.md`, commits `🔖 (release): v2.1.0` on `release/v2.1.0` and opens the PR. Edit the changelog on that branch if needed.
+
+2. Once the PR is merged, tag `main`:
+
+   ```sh
+   git switch main && git pull
+   git tag -a v2.1.0 -m v2.1.0
+   git push origin v2.1.0
+   ```
+
+   The [Release workflow](.github/workflows/release.yml) checks the tag matches every app version, builds both images on native `amd64`/`arm64` runners, pushes them to GHCR and creates the GitHub release. Pre-release tags (`-rc.1`, …) are marked as pre-releases and don't move `latest`, `X` or `X.Y`.
+
+Preview the next changelog section at any time with `pnpm dlx git-cliff --unreleased`.
 
 ---
 

@@ -18,7 +18,8 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,md}\"",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
-    "packages": "pnpm --filter={./packages/*}"
+    "packages": "pnpm --filter={./packages/*}",
+    "release": "scripts/release.sh"
   },
   "devDependencies": {
     "@banalize/eslint-config": "workspace:*",
