@@ -13,6 +13,7 @@ import { OffendersDriver } from "./utils/drivers/OffendersDriver";
 import { SidebarDriver } from "./utils/drivers/SidebarDriver";
 import { StatusBarDriver } from "./utils/drivers/StatusBarDriver";
 import { LogInjector } from "./utils/log-injector";
+import { takeIssuedSuffixes } from "./utils/utils";
 
 type Fixtures = {
   api: ApiClient;
@@ -27,7 +28,7 @@ type Fixtures = {
   offenders: OffendersDriver;
   notifications: NotificationsDriver;
   logs: LogsDriver;
-  /** Auto fixture: wipes all core state after every test so specs are isolated. */
+  /** Auto fixture: deletes the state this test created (by its suffixes). */
   cleanup: void;
   /** Auto fixture: collects V8 JS coverage when COVERAGE=1. */
   collectCoverage: void;
@@ -77,8 +78,9 @@ export const test = base.extend<Fixtures>({
   },
   cleanup: [
     async ({ api }, use) => {
+      takeIssuedSuffixes(); // drop anything left from a previous test
       await use();
-      await api.reset();
+      await api.resetOwned(takeIssuedSuffixes());
     },
     { auto: true },
   ],

@@ -1,6 +1,25 @@
-/** A unique-ish id suffix so parallel-safe specs don't collide on names/ids. */
-export const uniqueSuffix = (): string =>
-  Math.random().toString(36).slice(2, 8);
+/**
+ * Suffixes handed out to the running test. A worker runs one test at a time,
+ * so this module-level set belongs to the current test until it is drained.
+ */
+const issuedSuffixes = new Set<string>();
+
+/**
+ * A unique-ish id suffix so parallel specs don't collide on names/ids. Each
+ * suffix is recorded so cleanup deletes only what this test created.
+ */
+export const uniqueSuffix = (): string => {
+  const suffix = Math.random().toString(36).slice(2, 8);
+  issuedSuffixes.add(suffix);
+  return suffix;
+};
+
+/** Return and forget the suffixes issued since the last call. */
+export const takeIssuedSuffixes = (): string[] => {
+  const suffixes = [...issuedSuffixes];
+  issuedSuffixes.clear();
+  return suffixes;
+};
 
 /**
  * A random IP in the 198.18.0.0/15 benchmark range (RFC 2544) — ~131k

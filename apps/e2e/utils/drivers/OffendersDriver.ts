@@ -56,7 +56,9 @@ export class OffendersDriver extends BaseDriver {
     await this.page.waitForURL("**/events**");
   }
 
-  async expectEmpty(): Promise<void> {
-    await expect(this.byTestId("offenders-empty")).toBeVisible();
+  async expectEmpty(message?: string): Promise<void> {
+    const empty = this.byTestId("offenders-empty");
+    await expect(empty).toBeVisible();
+    if (message) await expect(empty).toHaveText(message);
   }
 }

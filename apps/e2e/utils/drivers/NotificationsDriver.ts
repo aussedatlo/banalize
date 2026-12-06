@@ -87,6 +87,53 @@ export class NotificationsDriver extends BaseDriver {
     await expect(this.card(input.server)).toBeVisible();
   }
 
+  /**
+   * Open the edit dialog of the card containing `text`, apply the changes and
+   * save. Only the fields given are touched.
+   */
+  async editEmailNotifier(
+    text: string,
+    changes: {
+      recipient?: string;
+      events?: NotifierEvent[];
+      mode?: "immediate" | "weekly";
+    },
+  ): Promise<void> {
+    await this.card(text).locator('[data-testid^="notifier-edit-"]').click();
+    await expect(this.byTestId("notifier-form")).toBeVisible();
+    if (changes.events) await this.setEvents(changes.events);
+    if (changes.mode) {
+      await this.page.getByLabel("Delivery").click();
+      await this.page
+        .getByRole("option", {
+          name:
+            changes.mode === "weekly"
+              ? "Weekly digest"
+              : "Immediate (per event)",
+        })
+        .click();
+    }
+    if (changes.recipient !== undefined) {
+      await this.page.locator("#email-recipient").fill(changes.recipient);
+    }
+    await this.byTestId("notifier-form-submit").click();
+    await expect(this.byTestId("notifier-form")).toBeHidden();
+  }
+
+  /** Assert the form's submit button is disabled (e.g. no events selected). */
+  async expectSubmitDisabled(): Promise<void> {
+    await expect(this.byTestId("notifier-form-submit")).toBeDisabled();
+  }
+
+  /** Toggle event buttons in the open form until exactly `events` is pressed. */
+  async selectEvents(events: NotifierEvent[]): Promise<void> {
+    await this.setEvents(events);
+  }
+
+  async expectWeeklyDigest(text: string): Promise<void> {
+    await expect(this.card(text).getByText("weekly digest")).toBeVisible();
+  }
+
   async deleteNotifier(text: string): Promise<void> {
     const card = this.card(text);
     await card.locator('[data-testid^="notifier-delete-"]').click();

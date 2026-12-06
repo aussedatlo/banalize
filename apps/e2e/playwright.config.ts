@@ -4,6 +4,16 @@ import { UI_URL } from "./utils/config";
 import { COVERAGE_ENABLED } from "./utils/coverage";
 
 /**
+ * Specs that assert a page-wide empty state, so they can't share the core with
+ * other specs. They run after the parallel project, against a core every other
+ * test has cleaned up after.
+ */
+const ISOLATED_SPECS = [
+  "**/configs/crud.spec.ts",
+  "**/notifications/crud.spec.ts",
+];
+
+/**
  * Drives the real UI (served by Caddy) which proxies /api to the real core —
  * a full UI+core end-to-end stack brought up by start-servers.sh on the
  * dedicated test ports 6042 (core) / 6043 (UI).
@@ -18,11 +28,12 @@ export default defineConfig({
   globalTeardown: COVERAGE_ENABLED
     ? "./utils/coverage-global-teardown.ts"
     : undefined,
-  fullyParallel: false,
+  // Specs share one core but each uses its own config, log file and IPs, and
+  // only cleans up what it created, so they run in parallel.
+  fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  // Specs share one core/DB and inject into shared log files, so run serially.
-  workers: 1,
+  workers: process.env.CI ? 3 : 4,
   reporter: process.env.CI ? "github" : "html",
   use: {
     baseURL: UI_URL,
@@ -34,6 +45,16 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
+      testIgnore: ISOLATED_SPECS,
+    },
+    {
+      name: "chromium-isolated",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: ISOLATED_SPECS,
+      // Tests inside an isolated file share its empty-state assumption, so
+      // they run in order (the files themselves still run side by side).
+      fullyParallel: false,
+      dependencies: ["chromium"],
     },
   ],
   webServer: {

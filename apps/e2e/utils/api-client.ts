@@ -80,6 +80,19 @@ export class ApiClient {
     });
   }
 
+  /**
+   * POST a raw (possibly invalid) config body and return the HTTP status, for
+   * specs asserting the core's validation rather than a happy path.
+   */
+  async createConfigStatus(body: unknown): Promise<number> {
+    const res = await fetch(`${this.baseUrl}/api/configs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return res.status;
+  }
+
   /** Update an existing config in place (PUT); restarts its watcher. */
   updateConfig(config: Config): Promise<Config> {
     return this.json<Config>(`/api/configs/${config.id}`, {
@@ -119,6 +132,25 @@ export class ApiClient {
     return this.json<NotifierConfig[]>("/api/notifiers");
   }
 
+  /** Create a notifier; the core assigns a UUID when `id` is empty. */
+  createNotifier(notifier: NotifierConfig): Promise<NotifierConfig> {
+    return this.json<NotifierConfig>("/api/notifiers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(notifier),
+    });
+  }
+
+  /** POST a raw notifier body and return the HTTP status. */
+  async createNotifierStatus(body: unknown): Promise<number> {
+    const res = await fetch(`${this.baseUrl}/api/notifiers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return res.status;
+  }
+
   async deleteNotifier(id: string): Promise<void> {
     const res = await fetch(
       `${this.baseUrl}/api/notifiers/${encodeURIComponent(id)}`,
@@ -146,5 +178,26 @@ export class ApiClient {
   async reset(): Promise<void> {
     await this.deleteAllConfigs();
     await this.deleteAllNotifiers();
+  }
+
+  /**
+   * Delete only the configs and notifiers tagged with one of `suffixes`, so a
+   * test cleans up after itself without touching other workers' state.
+   */
+  async resetOwned(suffixes: string[]): Promise<void> {
+    if (suffixes.length === 0) return;
+    const owned = (text: string) => suffixes.some((s) => text.includes(s));
+    const [configs, notifiers] = await Promise.all([
+      this.listConfigs(),
+      this.listNotifiers(),
+    ]);
+    await Promise.all([
+      ...configs
+        .filter((c) => owned(c.id) || owned(c.name))
+        .map((c) => this.deleteConfig(c.id)),
+      ...notifiers
+        .filter((n) => owned(JSON.stringify(n)))
+        .map((n) => this.deleteNotifier(n.id)),
+    ]);
   }
 }

@@ -46,17 +46,26 @@ export class ConfigDetailDriver extends BaseDriver {
     await this.saveEdit();
   }
 
+  /** The page for an id the core doesn't know renders a not-found notice. */
+  async expectNotFound(id: string): Promise<void> {
+    await expect(this.page.getByText(/^Config .+ not found$/)).toContainText(
+      id,
+    );
+    await expect(this.byTestId("config-detail-name")).toHaveCount(0);
+  }
+
   /** Open the live log modal (the tail streams only while it is open). */
   async openLiveLog(): Promise<void> {
     await this.byTestId("config-detail-live-log").click();
   }
 
   /** Wait for at least one line to appear in the live log tail (open it first). */
-  async expectLiveLogLine(text: string): Promise<void> {
-    await expect(
-      this.byTestId("live-log-line").filter({ hasText: text }).first(),
-    ).toBeVisible({
-      timeout: 15_000,
-    });
+  async expectLiveLogLine(text: string, timeout = 15_000): Promise<void> {
+    await expect(this.liveLogLine(text)).toBeVisible({ timeout });
+  }
+
+  /** The (first) live-log line containing `text`. */
+  liveLogLine(text: string) {
+    return this.byTestId("live-log-line").filter({ hasText: text }).first();
   }
 }

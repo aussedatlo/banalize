@@ -71,4 +71,51 @@ test.describe("ignored IPs", () => {
       await matches.expectMatchedLine(normalIp, normalLines);
     });
   });
+
+  test("a CIDR entry ignores every IP in the range but nothing outside it", async ({
+    api,
+    logInjector,
+    bans,
+    matches,
+  }) => {
+    const suffix = uniqueSuffix();
+    const file = `ignore-cidr-${suffix}.log`;
+    const maxMatches = 3;
+    // Two addresses inside one /24 (first and last host) and one just outside.
+    const [a, b, c] = randomIp().split(".").map(Number);
+    const range = `${a}.${b}.${c}.0/24`;
+    const insideLow = `${a}.${b}.${c}.1`;
+    const insideHigh = `${a}.${b}.${c}.254`;
+    const outside = `${a}.${b}.${(c + 1) % 256}.1`;
+
+    await test.step("Given a config ignoring a /24 range", async () => {
+      await logInjector.create(file);
+      await api.createConfig({
+        id: `ignore-cidr-${suffix}`,
+        name: `Ignore CIDR ${suffix}`,
+        param: containerLogPath(file),
+        regex: FAILED_LOGIN_REGEX,
+        ban_time: 5 * MINUTE,
+        find_time: 5 * MINUTE,
+        max_matches: maxMatches,
+        ignore_ips: [range],
+      });
+    });
+
+    await test.step("When IPs at both ends of the range and one outside it fail to log in", async () => {
+      await sleep(WATCHER_WARMUP_MS);
+      await logInjector.failedLogin(file, insideLow, maxMatches + 2);
+      await logInjector.failedLogin(file, insideHigh, maxMatches + 2);
+      await logInjector.failedLogin(file, outside, maxMatches + 2);
+    });
+
+    await test.step("Then only the IP outside the range is banned or matched", async () => {
+      await bans.goto();
+      await bans.expectStatus(outside, "active");
+      await bans.expectNoRow(insideLow);
+      await bans.expectNoRow(insideHigh);
+      await matches.expectNoRow(insideLow);
+      await matches.expectNoRow(insideHigh);
+    });
+  });
 });
