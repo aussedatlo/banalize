@@ -1,11 +1,11 @@
 name: Update toolchain
 
-# Weekly bump of the proto toolchain (.prototools), mirrored into every other
+# Daily bump of the proto toolchain (.prototools), mirrored into every other
 # place that pins the same versions, opened as a single PR against main.
 # Dependabot has no proto ecosystem, so this fills the gap.
 on:
   schedule:
-    - cron: "0 6 * * 0" # Sunday, before the 07:00 Paris dependabot run
+    - cron: "0 6 * * *" # daily, same 07:00 Paris slot as dependabot (UTC, so 08:00 in summer)
   workflow_dispatch:
 
 permissions:
@@ -106,7 +106,7 @@ jobs:
           git commit -am "⬆️ (deps): update proto toolchain"
           git push --force origin "$BRANCH"
 
-          body=$(printf 'Weekly `proto outdated --update` run.\n\n%s\n' "$SUMMARY")
+          body=$(printf 'Daily `proto outdated --update` run.\n\n%s\n' "$SUMMARY")
           if [ "$(gh pr view "$BRANCH" --json state -q .state 2>/dev/null)" = "OPEN" ]; then
             gh pr edit "$BRANCH" --body "$body"
           else
