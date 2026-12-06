@@ -76,7 +76,7 @@ jobs:
 
           sub 'node-version: ' "$OLD_NODE" "$NEW_NODE" "${workflows[@]}"
           sub 'FROM node:' "${OLD_NODE%%.*}" "${NEW_NODE%%.*}" apps/ui/Dockerfile
-          sub 'dtolnay/rust-toolchain@' "$OLD_RUST" "$NEW_RUST" "${workflows[@]}"
+          sub 'toolchain: ' "$OLD_RUST" "$NEW_RUST" "${workflows[@]}"
           sub 'FROM rust:' "$OLD_RUST" "$NEW_RUST" apps/core/Dockerfile apps/core/Dockerfile.coverage
 
           # corepack (UI Dockerfile) reads packageManager, keep it on proto's pnpm
