@@ -1,0 +1,250 @@
+name: Release
+
+# Merging develop into main releases every app that has a pending changeset
+# (.changeset/*.md, added with `pnpm changeset`). Core and ui are versioned
+# independently: an app without a changeset is not bumped, and with no
+# changeset at all nothing is released.
+#
+# For each bumped app this commits the new version and CHANGELOG.md on main,
+# tags it <app>-vX.Y.Z, publishes ghcr.io/<owner>/banalize-<app>:X.Y.Z
+# (amd64 + arm64, plus X.Y, X and latest) and creates the GitHub release.
+# main is then merged back into develop so the consumed changesets and new
+# versions don't get released again.
+#
+# Pushing to main and develop uses RELEASE_TOKEN when set (needed if those
+# branches are protected), else GITHUB_TOKEN.
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# Never run two releases at once: the second would version the same changesets.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      apps: ${{ steps.version.outputs.apps }}
+      builds: ${{ steps.version.outputs.builds }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.5
+          cache: pnpm
+
+      - name: Install changesets
+        run: pnpm install --frozen-lockfile --filter banalize-monorepo
+
+      - name: Apply changesets
+        id: version
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          released=$(scripts/version.sh)
+          if [ -z "$released" ]; then
+            echo "No changeset to release."
+            echo "apps=[]" >> "$GITHUB_OUTPUT"
+            echo "builds=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          tags=() names=()
+          while read -r app version; do
+            tags+=("$app-v$version")
+            names+=("$app v$version")
+          done <<< "$released"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .changeset apps/core apps/ui Cargo.lock
+          git commit -m "🔖 (release): $(IFS=,; echo "${names[*]}" | sed 's/,/, /g')"
+          for tag in "${tags[@]}"; do git tag -a "$tag" -m "$tag"; done
+          git push --atomic origin HEAD:main "${tags[@]}"
+
+          apps=$(jq -Rnc '[inputs | split(" ") | {app: .[0], version: .[1]}]' <<< "$released")
+          {
+            echo "apps=$apps"
+            echo "builds=$(jq -c '[.[] as $a | ({arch: "amd64", runner: "ubuntu-latest"}, {arch: "arm64", runner: "ubuntu-24.04-arm"}) | $a + .]' <<< "$apps")"
+            echo "sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+          echo "Released: ${names[*]}"
+
+      # Fast-forwards when nothing landed on develop since the merge.
+      - name: Merge main back into develop
+        if: steps.version.outputs.apps != '[]'
+        run: |
+          git fetch origin develop
+          git switch -c develop origin/develop
+          git merge --no-edit -m "🔀 (release): merge main into develop" "${{ steps.version.outputs.sha }}"
+          git push origin develop
+
+  # One native runner per platform (no QEMU: the Rust build would take ages),
+  # each pushing its image by digest; the merge job below stitches them into
+  # one multi-arch tag.
+  build:
+    name: Build ${{ matrix.app }} (${{ matrix.arch }})
+    needs: version
+    if: needs.version.outputs.apps != '[]'
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/banalize-${{ matrix.app }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.version.outputs.builds) }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image labels
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          labels: org.opencontainers.image.version=${{ matrix.version }}
+
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=release-${{ matrix.app }}-${{ matrix.arch }}
+          cache-to: type=gha,scope=release-${{ matrix.app }}-${{ matrix.arch }},mode=max
+
+      - name: Export digest
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+
+      - name: Upload digest
+        uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.app }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          retention-days: 1
+
+  merge:
+    name: Publish ${{ matrix.app }}
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/banalize-${{ matrix.app }}
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.version.outputs.apps) }}
+    steps:
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-${{ matrix.app }}-*
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # X.Y.Z (the app version), X.Y, X and latest; a pre-release
+      # (changeset pre mode, X.Y.Z-next.0) only gets its exact version.
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}},value=${{ matrix.version }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ matrix.version }}
+            type=semver,pattern={{major}},value=${{ matrix.version }}
+            type=raw,value=latest,enable=${{ !contains(matrix.version, '-') }}
+
+      - name: Create multi-arch manifest
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf "$IMAGE@sha256:%s " *)
+
+      - name: Inspect image
+        run: docker buildx imagetools inspect "$IMAGE:${{ matrix.version }}"
+
+  release:
+    name: GitHub release ${{ matrix.app }}
+    needs: [version, merge]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.version.outputs.apps) }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP: ${{ matrix.app }}
+          VERSION: ${{ matrix.version }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/banalize-${{ matrix.app }}
+        run: |
+          {
+            # This version's section of the app's CHANGELOG.md.
+            awk -v head="## $VERSION" '$0 == head { found = 1; next } found && /^## / { exit } found' \
+              "apps/$APP/CHANGELOG.md"
+            printf '\n### Docker image\n\n```\n%s:%s\n```\n' "$IMAGE" "$VERSION"
+          } > "$RUNNER_TEMP/body.md"
+          prerelease=""
+          [[ "$VERSION" == *-* ]] && prerelease="--prerelease"
+          gh release create "$APP-v$VERSION" --verify-tag --title "$APP v$VERSION" \
+            --notes-file "$RUNNER_TEMP/body.md" $prerelease

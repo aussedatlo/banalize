@@ -1,7 +1,7 @@
 name: Update toolchain
 
 # Daily bump of the proto toolchain (.prototools), mirrored into every other
-# place that pins the same versions, opened as a single PR against main.
+# place that pins the same versions, opened as a single PR against develop.
 # Dependabot has no proto ecosystem, so this fills the gap.
 on:
   schedule:
@@ -34,7 +34,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: develop
           token: ${{ secrets.TOOLCHAIN_PR_TOKEN }}
 
       - name: Setup proto
@@ -110,7 +110,7 @@ jobs:
           if [ "$(gh pr view "$BRANCH" --json state -q .state 2>/dev/null)" = "OPEN" ]; then
             gh pr edit "$BRANCH" --body "$body"
           else
-            gh pr create --base main --head "$BRANCH" \
+            gh pr create --base develop --head "$BRANCH" \
               --title "⬆️ (deps): update proto toolchain" \
               --body "$body" --label dependencies
           fi

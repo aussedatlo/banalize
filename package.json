@@ -18,12 +18,15 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,md}\"",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
-    "packages": "pnpm --filter={./packages/*}"
+    "packages": "pnpm --filter={./packages/*}",
+    "changeset": "changeset"
   },
   "devDependencies": {
     "@banalize/eslint-config": "workspace:*",
     "@banalize/stylelint-config": "workspace:*",
     "@banalize/typescript-config": "workspace:*",
+    "@changesets/changelog-github": "2.0.1",
+    "@changesets/cli": "^3.2.0",
     "gitmoji-cli": "^9.7.0",
     "prettier": "^3.10.2",
     "prettier-plugin-organize-imports": "^4.3.0",
