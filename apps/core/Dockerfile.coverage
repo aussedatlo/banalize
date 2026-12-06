@@ -4,7 +4,7 @@
 # lcov/html report can be generated inside this same image — the binary's
 # embedded source paths (/usr/src/app/apps/core/src/...) then resolve without any
 # path remapping.
-FROM rust:1.91.0
+FROM rust:1.100.1
 
 WORKDIR /usr/src/app
 

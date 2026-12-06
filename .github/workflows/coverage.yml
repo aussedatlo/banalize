@@ -19,7 +19,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.91.0 # kept in sync with .prototools by update-toolchain.yml
+          toolchain: 1.100.1 # kept in sync with .prototools by update-toolchain.yml
           components: llvm-tools-preview
 
       - name: Install cargo-llvm-cov
