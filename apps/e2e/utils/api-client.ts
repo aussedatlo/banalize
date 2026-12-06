@@ -147,4 +147,25 @@ export class ApiClient {
     await this.deleteAllConfigs();
     await this.deleteAllNotifiers();
   }
+
+  /**
+   * Delete only the configs and notifiers tagged with one of `suffixes`, so a
+   * test cleans up after itself without touching other workers' state.
+   */
+  async resetOwned(suffixes: string[]): Promise<void> {
+    if (suffixes.length === 0) return;
+    const owned = (text: string) => suffixes.some((s) => text.includes(s));
+    const [configs, notifiers] = await Promise.all([
+      this.listConfigs(),
+      this.listNotifiers(),
+    ]);
+    await Promise.all([
+      ...configs
+        .filter((c) => owned(c.id) || owned(c.name))
+        .map((c) => this.deleteConfig(c.id)),
+      ...notifiers
+        .filter((n) => owned(JSON.stringify(n)))
+        .map((n) => this.deleteNotifier(n.id)),
+    ]);
+  }
 }

@@ -22,8 +22,14 @@ cases/<feature>/*.spec.ts
 ```
 
 Each driver takes the Playwright `page`, exposes `goto()` + actions + `expect…`
-assertions, and is injected via a lazy fixture. The `cleanup` fixture wipes all
-core state after every test.
+assertions, and is injected via a lazy fixture.
+
+Specs run in parallel against one shared core. To stay out of each other's way
+every test uses its own config ids, log files and IPs (`uniqueSuffix()` /
+`randomIp()`), and the auto `cleanup` fixture deletes only the configs and
+notifiers tagged with the suffixes that test was issued. Specs that assert a
+page-wide empty state (`ISOLATED_SPECS` in `playwright.config.ts`) run in a
+second project after the parallel one has finished.
 
 The Docker stack is defined in `../../docker-compose.e2e.yml`. The core's watched
 log directory is bind-mounted from `.tmp/logs`, so `LogInjector` (running on the
