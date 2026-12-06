@@ -18,7 +18,7 @@ export class LogsDriver extends BaseDriver {
 
   async filterByLevel(level: Level | "All levels"): Promise<void> {
     await this.page.getByLabel("Filter by level").click();
-    await this.page.getByRole("option", { name: level }).click();
+    await this.page.getByRole("option", { name: level, exact: true }).click();
   }
 
   async togglePause(): Promise<void> {
@@ -32,6 +32,24 @@ export class LogsDriver extends BaseDriver {
   /** Wait until at least one log line is streamed in. */
   async expectAnyLine(): Promise<void> {
     await expect(this.lines().first()).toBeVisible({ timeout: 20_000 });
+  }
+
+  async expectNoLineContaining(text: string): Promise<void> {
+    await expect(this.lines().filter({ hasText: text })).toHaveCount(0);
+  }
+
+  /** Every currently rendered line contains `text` (and there is at least one). */
+  async expectAllLinesContain(text: string): Promise<void> {
+    await expect
+      .poll(async () => {
+        const all = await this.lines().allInnerTexts();
+        return all.length > 0 && all.every((l) => l.includes(text));
+      })
+      .toBe(true);
+  }
+
+  async expectEmptyMessage(message: string): Promise<void> {
+    await expect(this.page.getByText(message, { exact: true })).toBeVisible();
   }
 
   async expectLineContaining(text: string): Promise<void> {

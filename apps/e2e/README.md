@@ -17,6 +17,7 @@ utils/
   api-client.ts          # seed/teardown core state out-of-band of the UI
   log-injector.ts        # append lines to the watched log dir (bind-mounted into core)
   utils.ts               # small helpers (sleep, timings, unique ids)
+  seed.ts                # seedWatchedConfig: log file + config + watcher warmup
   drivers/               # one driver per page (Sidebar, Configs, Bans, ...)
 cases/<feature>/*.spec.ts
 ```

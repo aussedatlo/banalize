@@ -76,6 +76,44 @@ export class ConfigsDriver extends BaseDriver {
     await expect(this.byTestId("regex-error")).toHaveCount(0);
   }
 
+  /** Submit the (already open) form, expecting the backend to reject it. */
+  async submitExpectingError(message: string | RegExp): Promise<void> {
+    await this.byTestId("config-form-submit").click();
+    await expect(this.byTestId("config-form").getByText(message)).toBeVisible();
+    await expect(this.byTestId("config-form")).toBeVisible();
+  }
+
+  /** Type an entry into the ignore-IPs editor and commit it with Enter. */
+  async addIgnoreIp(entry: string): Promise<void> {
+    await this.page.locator("#ignore_ips").fill(entry);
+    await this.page.locator("#ignore_ips").press("Enter");
+  }
+
+  async expectIgnoreIpRejected(entry: string): Promise<void> {
+    await expect(
+      this.byTestId("config-form").getByText(
+        `Not a valid IP or CIDR: ${entry}`,
+      ),
+    ).toBeVisible();
+    await expect(this.ignoreIpChip(entry)).toHaveCount(0);
+  }
+
+  async expectIgnoreIpAccepted(entry: string): Promise<void> {
+    await expect(this.ignoreIpChip(entry)).toBeVisible();
+  }
+
+  async removeIgnoreIp(entry: string): Promise<void> {
+    await this.ignoreIpChip(entry).click();
+    await expect(this.ignoreIpChip(entry)).toHaveCount(0);
+  }
+
+  private ignoreIpChip(entry: string) {
+    return this.page.getByRole("button", {
+      name: `Remove ${entry}`,
+      exact: true,
+    });
+  }
+
   async expectSubmitDisabled(): Promise<void> {
     await expect(this.byTestId("config-form-submit")).toBeDisabled();
   }
