@@ -25,7 +25,7 @@
     "@banalize/stylelint-config": "workspace:*",
     "@banalize/typescript-config": "workspace:*",
     "gitmoji-cli": "^9.7.0",
-    "prettier": "^3.8.4",
+    "prettier": "^3.10.2",
     "prettier-plugin-organize-imports": "^4.3.0",
     "turbo": "2.11.13"
   },
