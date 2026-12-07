@@ -12,11 +12,11 @@ A long-running daemon providing APIs and managing multiple concurrent watchers.
 ## **Key Principles**
 
 - **Parallelism:**  
-   Each configuration runs in its own watcher task. No config should degrade the performance of others. All watchers operate fully independently.
+  Each configuration runs in its own watcher task. No config should degrade the performance of others. All watchers operate fully independently.
 - **Performance isolation:**  
-   Regex scanning runs per-line in a shared thread pool. DB operations are queued to avoid blocking IO on the critical path.
+  Regex scanning runs per-line in a shared thread pool. DB operations are queued to avoid blocking IO on the critical path.
 - **Minimal persistent data in sled database:**  
-   Only essential match + ban records are kept. A background cleaner removes expired entries to maintain fast lookups.
+  Only essential match + ban records are kept. A background cleaner removes expired entries to maintain fast lookups.
 - **Modularity & Extensibility:**
   - Pluggable watcher types (file tail, docker logs, journald, etc.)
   - Pluggable firewall backends (iptables, nftables, cloud firewall API, etc.)
