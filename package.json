@@ -27,7 +27,7 @@
     "gitmoji-cli": "^9.7.0",
     "prettier": "^3.10.2",
     "prettier-plugin-organize-imports": "^4.3.0",
-    "turbo": "2.11.13"
+    "turbo": "2.11.14"
   },
   "packageManager": "pnpm@10.34.9",
   "engines": {
