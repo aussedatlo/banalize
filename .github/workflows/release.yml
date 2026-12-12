@@ -1,0 +1,193 @@
+name: Release
+
+# Pushing a vX.Y.Z tag (prepared with `pnpm release X.Y.Z`) publishes the
+# core and ui images to GHCR (amd64 + arm64) and creates the GitHub release
+# with that version's git-cliff notes. Tags with a pre-release suffix
+# (v2.1.0-rc.1) become pre-releases and don't move the latest/major tags.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  check:
+    name: Check versions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Tag matches every app version
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          cargo=$(sed -nE '0,/^version = "(.*)"/s//\1/p' apps/core/Cargo.toml)
+          core=$(jq -r .version apps/core/package.json)
+          ui=$(jq -r .version apps/ui/package.json)
+          for v in "$cargo" "$core" "$ui"; do
+            [ "$v" = "$want" ] || {
+              echo "::error::tag $GITHUB_REF_NAME but Cargo.toml=$cargo core=$core ui=$ui (run pnpm release $want)"
+              exit 1
+            }
+          done
+
+  # One native runner per platform (no QEMU: the Rust build would take ages),
+  # each pushing its image by digest; the merge job below stitches them into
+  # one multi-arch tag.
+  build:
+    name: Build ${{ matrix.app }} (${{ matrix.arch }})
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        app: [core, ui]
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image labels
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/banalize-${{ matrix.app }}
+
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=${{ env.REGISTRY }}/banalize-${{ matrix.app }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=release-${{ matrix.app }}-${{ matrix.arch }}
+          cache-to: type=gha,scope=release-${{ matrix.app }}-${{ matrix.arch }},mode=max
+
+      - name: Export digest
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+
+      - name: Upload digest
+        uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.app }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          retention-days: 1
+
+  merge:
+    name: Publish ${{ matrix.app }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        app: [core, ui]
+    steps:
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-${{ matrix.app }}-*
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 2.1.0, 2.1, 2 and latest; a pre-release only gets its exact version.
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/banalize-${{ matrix.app }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+
+      - name: Create multi-arch manifest
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          IMAGE: ${{ env.REGISTRY }}/banalize-${{ matrix.app }}
+        run: |
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf "$IMAGE@sha256:%s " *)
+
+      - name: Inspect image
+        run: docker buildx imagetools inspect "${{ env.REGISTRY }}/banalize-${{ matrix.app }}:${{ steps.meta.outputs.version }}"
+
+  release:
+    name: GitHub release
+    needs: merge
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Release notes
+        uses: orhun/git-cliff-action@v4
+        id: cliff
+        with:
+          config: cliff.toml
+          args: --latest --strip all
+        env:
+          OUTPUT: ${{ runner.temp }}/notes.md
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGES: ${{ env.REGISTRY }}
+        run: |
+          {
+            cat "$RUNNER_TEMP/notes.md"
+            printf '\n### Docker images\n\n```\n%s/banalize-core:%s\n%s/banalize-ui:%s\n```\n' \
+              "$IMAGES" "${GITHUB_REF_NAME#v}" "$IMAGES" "${GITHUB_REF_NAME#v}"
+          } > "$RUNNER_TEMP/body.md"
+          prerelease=""
+          [[ "$GITHUB_REF_NAME" == *-* ]] && prerelease="--prerelease"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/body.md" $prerelease
