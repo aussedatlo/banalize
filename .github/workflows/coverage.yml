@@ -1,11 +1,11 @@
 name: Coverage CI
 
-# Post-merge Rust coverage tracking on main. PRs are gated by pull-request.yml;
+# Post-merge Rust coverage tracking on develop. PRs are gated by pull-request.yml;
 # this produces the coverage artifact, which that gate does not.
 on:
   push:
     branches:
-      - main
+      - develop
 
 jobs:
   rust-coverage:

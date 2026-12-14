@@ -10,7 +10,7 @@ updates:
   # merged one by one.
   - package-ecosystem: "npm"
     directory: "/"
-    target-branch: "main"
+    target-branch: "develop"
     schedule:
       interval: "daily"
       time: "07:00"
@@ -26,7 +26,7 @@ updates:
   # Rust/Cargo dependencies
   - package-ecosystem: "cargo"
     directory: "/apps/core"
-    target-branch: "main"
+    target-branch: "develop"
     schedule:
       interval: "daily"
       time: "07:00"
@@ -43,7 +43,7 @@ updates:
   # Docker dependencies
   - package-ecosystem: "docker"
     directory: "/"
-    target-branch: "main"
+    target-branch: "develop"
     schedule:
       interval: "daily"
       time: "07:00"
