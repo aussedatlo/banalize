@@ -4,7 +4,7 @@
   "main": "main.js",
   "dependencies": {
     "@eslint/js": "^10.0.1",
-    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/eslint-plugin": "^8.76.0",
     "@typescript-eslint/parser": "^8.76.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
