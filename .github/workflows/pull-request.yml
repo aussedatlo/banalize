@@ -2,10 +2,12 @@ name: Pull Request CI
 
 on:
   pull_request:
-  # Runs on main too so caches (pnpm, cargo, Docker layers, Playwright) are
-  # saved where every PR can read them; PR-scoped caches aren't shared.
+  # Runs on develop and main too so caches (pnpm, cargo, Docker layers,
+  # Playwright) are saved where every PR can read them; PR-scoped caches
+  # aren't shared.
   push:
     branches:
+      - develop
       - main
 
 # Cancel superseded runs for the same PR.
@@ -233,7 +235,7 @@ jobs:
 
       # Pre-build the Docker images so the run stays within Playwright's
       # webServer start timeout. Layers come from the GitHub Actions cache
-      # (one scope per image); only main writes it, PRs only read.
+      # (one scope per image); only develop/main write it, PRs only read.
       - name: Build e2e stack images
         uses: docker/bake-action@v6
         with:
