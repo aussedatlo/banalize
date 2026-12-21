@@ -77,10 +77,27 @@ test.describe("offenders sorting", () => {
       await logInjector.failedLogin(matchFile, ipMatches, 6);
       await logInjector.failedLogin(banFile, ipBanned, 4);
 
+      // The core records events asynchronously and the page only refetches
+      // on live events (or every 60s), so a load that lands mid-write keeps a
+      // short match count and can invert the ranking. Wait for the final
+      // counts in the core before opening the page.
+      await expect
+        .poll(
+          async () => {
+            const stats = await api.getIpStats();
+            return {
+              matches: stats.find((s) => s.ip === ipMatches)?.match_count,
+              bans: stats.find((s) => s.ip === ipBanned)?.ban_count,
+            };
+          },
+          { timeout: 20 * SECOND },
+        )
+        .toEqual({ matches: 6, bans: 1 });
+
       await offenders.goto();
       await offenders.expectRowVisible(ipMatches);
       await offenders.expectRowVisible(ipBanned);
-      // Wait for the ban to register so ban_count is settled before we sort.
+      await offenders.expectCounts(ipMatches, { matches: 6 });
       await offenders.expectCounts(ipBanned, { bans: 1 });
     });
 
