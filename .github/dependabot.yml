@@ -40,9 +40,11 @@ updates:
       - "rust"
       - "core"
 
-  # Docker dependencies
+  # Docker base images (the Dockerfiles live in each app, none at the root)
   - package-ecosystem: "docker"
-    directory: "/"
+    directories:
+      - "/apps/core"
+      - "/apps/ui"
     target-branch: "develop"
     schedule:
       interval: "daily"
