@@ -35,5 +35,10 @@
   "packageManager": "pnpm@10.34.10",
   "engines": {
     "node": ">=18"
+  },
+  "pnpm": {
+    "overrides": {
+      "basic-ftp@<6.2.4": "^6.2.4"
+    }
   }
 }
