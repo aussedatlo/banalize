@@ -1,5 +1,11 @@
 # @banalize/core
 
+## 2.0.1
+
+### Patch Changes
+
+- First versioned release, published as `ghcr.io/aussedatlo/banalize-core` for amd64 and arm64 ([#409](https://github.com/aussedatlo/banalize/pull/409))
+
 ## 2.0.0
 
 ### Major Changes
