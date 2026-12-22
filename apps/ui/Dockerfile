@@ -2,9 +2,10 @@ FROM node:25-slim AS build
 
 WORKDIR /usr/src/app
 
-# pnpm via corepack, pinned by the packageManager field in package.json
+# pnpm via corepack, pinned by the packageManager field in package.json.
+# Node 25+ no longer bundles corepack, so install it from npm first.
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
+RUN npm install -g corepack@0.37.0 && corepack enable
 
 # Workspace manifests first so dependency layers cache across source changes
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
