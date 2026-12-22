@@ -19,7 +19,9 @@
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
     "packages": "pnpm --filter={./packages/*}",
-    "changeset": "changeset"
+    "changeset": "changeset",
+    "changeset:add": "node scripts/add-changeset.mjs",
+    "release:pr": "node scripts/release-pr.mjs"
   },
   "devDependencies": {
     "@banalize/eslint-config": "workspace:*",
