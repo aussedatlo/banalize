@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Apply the pending changesets (.changeset/*.md, added with `pnpm changeset`):
-# bump each app that has one, write its CHANGELOG.md, and mirror the core
+# bump each app that has one, write its CHANGELOG.md (grouped by change type,
+# see changelog-sections.mjs), and mirror the core
 # version into Cargo.toml and Cargo.lock (the binary reads it from there).
 #
 # Prints one "<app> <version>" line per bumped app, or nothing (and changes
@@ -26,5 +27,6 @@ for app in core ui; do
     sed -i -E "0,/^version = \".*\"/s//version = \"$version\"/" apps/core/Cargo.toml
     sed -i -E "/^name = \"banalize-core\"$/{n;s/^version = \".*\"/version = \"$version\"/}" Cargo.lock
   fi
+  node scripts/changelog-sections.mjs "apps/$app/CHANGELOG.md"
   echo "$app $version"
 done
