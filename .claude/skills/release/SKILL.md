@@ -1,6 +1,6 @@
 ---
 name: release
-description: Release process for this repo (changesets, develop → main, GHCR images). Use when adding a changeset, preparing or checking a release, or bumping a dependency.
+description: Release process for this repo (develop → main, GHCR images). Use when preparing or checking a release.
 ---
 
 # Release
@@ -9,17 +9,7 @@ Core and ui are versioned independently with changesets. PRs target `develop`; `
 
 ## Changesets
 
-Any PR that should ship needs one:
-
-```sh
-pnpm changeset:add <core|ui|core,ui> <patch|minor|major> "<summary>"
-```
-
-- `patch` for fixes and dependency updates, `minor` for features, `major` for breaking changes.
-- The summary is the changelog entry: one line, no trailing period. The script rejects anything else.
-- No changeset for CI, tests, docs or tooling. They ship with the next release.
-- A breaking core API change needs a ui changeset too.
-- Commit the file it prints with the change.
+Every PR that ships carries a typed changeset: see the `changeset` skill. With none on `develop`, nothing is released.
 
 ## Cutting a release
 
@@ -33,7 +23,7 @@ The Release workflow (`.github/workflows/release.yml`) then runs `scripts/versio
 
 - commits `🔖 (release): …` on `main` and tags `<app>-vX.Y.Z`
 - pushes `ghcr.io/aussedatlo/banalize-<app>:X.Y.Z` (plus `X.Y`, `X`, `latest`)
-- creates the GitHub release from the app's `CHANGELOG.md`
+- writes each `CHANGELOG.md` section grouped by type (Features, Bug fixes, Security, Dependencies) and creates the GitHub release from it
 - merges `main` back into `develop`
 
 ## Checks after a release
@@ -49,5 +39,4 @@ Report the run result, the new tags and releases, and that `.changeset/` holds o
 ## Pitfalls
 
 - Never edit versions or `CHANGELOG.md` by hand. `version.sh` also mirrors the core version into `Cargo.toml` and `Cargo.lock`.
-- Dependabot rejects packages published less than 3 days ago. Add new dependencies with `pnpm add … --config.minimum-release-age=4320`.
 - GHCR packages are private when first created. Make them public once in the package settings.
