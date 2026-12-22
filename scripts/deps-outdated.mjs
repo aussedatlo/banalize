@@ -4,8 +4,9 @@
 //   pnpm deps:outdated          table
 //   pnpm deps:outdated --json   the same as JSON, for a bot
 //
-// wanted: the newest version the declared range allows; latest: the newest
-// published. bump compares current with latest, counting a 0.x minor
+// wanted: the newest version the declared range allows (`pnpm outdated
+// --compatible`; pnpm's own "wanted" is the lockfile version); latest: the
+// newest published. bump compares current with latest, counting a 0.x minor
 // (0.12 → 0.13) as major since it is breaking under caret ranges.
 // app: core, ui ("ui (dev)" for its devDependencies) or "none" for tooling.
 // Needs an up-to-date `pnpm install`; the cargo check reads the crates.io index.
@@ -49,6 +50,14 @@ const npm = spawnSync("pnpm", ["outdated", "-r", "--format", "json"], {
 });
 if (npm.status > 1 || !npm.stdout.trim())
   fail(`pnpm outdated failed: ${npm.stderr.trim()}`);
+const compatible = spawnSync(
+  "pnpm",
+  ["outdated", "-r", "--compatible", "--format", "json"],
+  { encoding: "utf8", maxBuffer: 64 << 20 },
+);
+if (compatible.status > 1 || !compatible.stdout.trim())
+  fail(`pnpm outdated --compatible failed: ${compatible.stderr.trim()}`);
+const inRange = JSON.parse(compatible.stdout);
 const npmRows = Object.entries(JSON.parse(npm.stdout)).map(([name, p]) => {
   const dev = p.dependencyType === "devDependencies";
   const apps = p.dependentPackages.map((d) => APPS[d.name]).filter(Boolean);
@@ -56,7 +65,7 @@ const npmRows = Object.entries(JSON.parse(npm.stdout)).map(([name, p]) => {
     ecosystem: "npm",
     package: name,
     current: p.current,
-    wanted: p.wanted,
+    wanted: inRange[name]?.latest ?? p.current,
     latest: p.latest,
     bump: bump(p.current, p.latest),
     app: apps.length
@@ -124,7 +133,10 @@ const rows = [...npmRows, ...cargoRows].sort(
 );
 
 if (json) {
-  console.log(JSON.stringify(rows, null, 2));
+  // Wait for the pipe to drain: exit() would cut the output at 64 KiB.
+  await new Promise((done) =>
+    process.stdout.write(`${JSON.stringify(rows, null, 2)}\n`, done),
+  );
   process.exit(0);
 }
 if (!rows.length) {

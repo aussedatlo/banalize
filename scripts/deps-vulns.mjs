@@ -187,7 +187,10 @@ const alerts = list
   );
 
 if (json) {
-  console.log(JSON.stringify(alerts, null, 2));
+  // Wait for the pipe to drain: exit() would cut the output at 64 KiB.
+  await new Promise((done) =>
+    process.stdout.write(`${JSON.stringify(alerts, null, 2)}\n`, done),
+  );
   process.exit(0);
 }
 if (!alerts.length) {
