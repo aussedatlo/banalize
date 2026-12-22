@@ -21,7 +21,9 @@
     "packages": "pnpm --filter={./packages/*}",
     "changeset": "changeset",
     "changeset:add": "node scripts/add-changeset.mjs",
-    "release:pr": "node scripts/release-pr.mjs"
+    "release:pr": "node scripts/release-pr.mjs",
+    "deps:vulns": "node scripts/deps-vulns.mjs",
+    "deps:outdated": "node scripts/deps-outdated.mjs"
   },
   "devDependencies": {
     "@banalize/eslint-config": "workspace:*",

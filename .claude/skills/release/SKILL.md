@@ -21,6 +21,15 @@ pnpm changeset:add <core|ui|core,ui> <patch|minor|major> "<summary>"
 - A breaking core API change needs a ui changeset too.
 - Commit the file it prints with the change.
 
+## Dependency updates
+
+After `pnpm install`, list what needs work (add `--json` for a machine-readable list):
+
+- `pnpm deps:vulns`: open GitHub vulnerability alerts, with the installed versions they hit and the apps that pull them in.
+- `pnpm deps:outdated`: direct npm and cargo dependencies with a newer version (`wanted` within the range, `latest` overall).
+
+`app` says what ships: `core` or `ui` need a changeset (`pnpm changeset:add <app> patch "Bump <pkg> from <a> to <b>"`), `ui (dev)` only if it changes the built image, `none` never.
+
 ## Cutting a release
 
 1. `git switch develop && git pull`
