@@ -1,0 +1,54 @@
+name: Dependabot changeset
+
+# Adds a changeset to each dependabot PR that changes an app (see
+# scripts/dependabot-changeset.mjs). The commit carries [dependabot skip], so
+# dependabot keeps rebasing the PR by force-pushing over it; the next run adds
+# it back.
+#
+# Pushes with the CHANGESET_TOKEN Dependabot secret (a token with contents:
+# write) so PR CI runs on the new commit. Without it, GITHUB_TOKEN pushes but
+# CI is not triggered.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-changeset-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changeset:
+    name: Changeset
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+          token: ${{ secrets.CHANGESET_TOKEN || github.token }}
+
+      - name: Write changeset
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: node scripts/dependabot-changeset.mjs
+
+      - name: Commit and push
+        run: |
+          if [ -z "$(git status --porcelain -- .changeset)" ]; then
+            echo "Changeset up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .changeset
+          git commit -m "📝 (deps): add changeset [dependabot skip]"
+          git push

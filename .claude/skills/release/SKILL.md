@@ -18,6 +18,7 @@ pnpm changeset:add <core|ui|core,ui> <patch|minor|major> "<summary>"
 - `patch` for fixes and dependency updates, `minor` for features, `major` for breaking changes.
 - The summary is the changelog entry: one line, no trailing period. The script rejects anything else.
 - No changeset for CI, tests, docs or tooling. They ship with the next release.
+- Dependabot PRs get theirs automatically (`.github/workflows/dependabot-changeset.yml`): `.changeset/dependabot-<pr>.md`, from the PR title, for the app whose manifest changed. Don't add one by hand.
 - A breaking core API change needs a ui changeset too.
 - Commit the file it prints with the change.
 
