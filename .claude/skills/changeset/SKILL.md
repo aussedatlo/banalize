@@ -22,7 +22,7 @@ pnpm changeset:add <core|ui|core,ui> <feat|bug|security|bump> "<summary>" [--maj
 - `--major` for a breaking change. A breaking core API change needs a ui changeset too.
 - A changeset added after its PR merged takes `--pr=<n>`, so the changelog links that PR.
 - No changeset for CI, tests, docs or tooling. Never write or edit `.changeset/*.md` by hand.
-- On release, `scripts/changelog-sections.mjs` sorts the entries into Features, Bug fixes, Security and Dependencies.
+- On release, `scripts/version.mjs` sorts the entries into Features, Bug fixes, Security and Dependencies.
 
 ## Dependency updates
 

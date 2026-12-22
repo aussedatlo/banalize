@@ -4,7 +4,7 @@
 //   pnpm changeset:add <core|ui|core,ui> <feat|bug|security|bump> "<summary>" [--major] [--pr=<n>]
 //
 // The type sets the bump (feat: minor, others: patch, --major: major) and
-// prefixes the summary ("feat: Add …"), which scripts/changelog-sections.mjs
+// prefixes the summary ("feat: Add …"), which scripts/version.mjs
 // turns into CHANGELOG.md sections. The summary is one line, no trailing
 // period. --pr links the changelog line to PR #<n> instead of the PR that adds
 // the changeset (for one added after its PR merged). Prints the file it wrote.

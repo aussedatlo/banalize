@@ -19,7 +19,7 @@ Every PR that ships carries a typed changeset: see the `changeset` skill. With n
 4. `pnpm release:pr`: opens the PR `develop` → `main` and prints its URL.
 5. When the user says to merge: `gh pr merge <url> --merge`. Never squash: it breaks the back-merge to `develop`.
 
-The Release workflow (`.github/workflows/release.yml`) then runs `scripts/version.sh` and:
+The Release workflow (`.github/workflows/release.yml`) then runs `scripts/version.mjs` and:
 
 - commits `🔖 (release): …` on `main` and tags `<app>-vX.Y.Z`
 - pushes `ghcr.io/aussedatlo/banalize-<app>:X.Y.Z` (plus `X.Y`, `X`, `latest`)
@@ -38,5 +38,5 @@ Report the run result, the new tags and releases, and that `.changeset/` holds o
 
 ## Pitfalls
 
-- Never edit versions or `CHANGELOG.md` by hand. `version.sh` also mirrors the core version into `Cargo.toml` and `Cargo.lock`.
+- Never edit versions or `CHANGELOG.md` by hand. `version.mjs` also mirrors the core version into `Cargo.toml` and `Cargo.lock`.
 - GHCR packages are private when first created. Make them public once in the package settings.
