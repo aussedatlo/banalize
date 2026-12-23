@@ -40,3 +40,4 @@ Report the run result, the new tags and releases, and that `.changeset/` holds o
 
 - Never edit versions or `CHANGELOG.md` by hand. `version.mjs` also mirrors the core version into `Cargo.toml` and `Cargo.lock`.
 - GHCR packages are private when first created. Make them public once in the package settings.
+- Base image fixes reach the published images only through a release. `pnpm deps:images` shows `rebuild: yes` when a runtime base was rebuilt after the published image.
