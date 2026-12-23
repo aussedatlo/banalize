@@ -26,15 +26,16 @@ pnpm changeset:add <core|ui|core,ui> <feat|bug|security|bump> "<summary>" [--maj
 
 ## Dependency updates
 
-There is no Dependabot: the bot (or you) does this, one package per branch and PR, from an up-to-date `develop`.
+There is no Dependabot: the bot (or you) does this, one package per branch and PR, from an up-to-date `develop`. Packages released together share one PR: `react` + `react-dom` (and their `@types`), `@typescript-eslint/*`. Every workspace is covered: the root, `apps/*` and `packages/*` (shared eslint, stylelint and TypeScript configs).
 
 1. `git switch develop && git pull && pnpm install`
-2. `pnpm deps:vulns --json`: open alerts first, any app. Then `pnpm deps:outdated --json`: `wanted` updates; report `major` ones (`latest` beyond the range) instead of doing them unless asked. Then `pnpm deps:images --json` (Docker images, below).
+2. `pnpm deps:vulns --json`: open alerts first, any app. Then `pnpm deps:outdated --json`: do the `wanted` updates (newest in range); report `major` ones (`latest` beyond the range) instead of doing them unless asked. Then `pnpm deps:images --json` (Docker images, below).
 3. Update, never to a version published less than 3 days ago:
-   - npm direct: `pnpm --filter <workspace> add <pkg>@<version> --config.minimum-release-age=4320`
+   - npm direct, in range: `pnpm --filter <workspace> update <pkg> --config.minimum-release-age=4320`, which picks the newest version at least 3 days old (it may stay put)
+   - npm direct, beyond the range: `pnpm --filter <workspace> add <pkg>@<version> --config.minimum-release-age=4320`
    - npm transitive (vulnerability): add `"<pkg>@<vulnerable range>": "^<patched>"` to `pnpm.overrides` in the root `package.json`, then `pnpm install --config.minimum-release-age=4320`
    - cargo: `cargo update -p <crate> --precise <version>`, or raise the requirement in `apps/core/Cargo.toml` then `cargo update -w`. Commit `Cargo.lock` too.
-4. Changeset from the `app` field: `core` or `ui` get `security` or `bump`; `ui (dev)` only if it changes the built image (vite, build plugins); `none` gets none.
+4. Changeset from the `app` field: `core` or `ui` get `security` or `bump`; `ui (dev)` only if it changes the built image (vite, build plugins); `none` (root, `packages/*`, `apps/e2e`: tooling) gets none, and the PR ends with `No changeset: tooling only`.
 5. `pnpm typecheck && pnpm lint && pnpm build` (and `cargo build` for core), then commit and open the PR (`commit` and `pr` skills). A security PR's Why names the advisory (GHSA id).
 
 ### Docker images
