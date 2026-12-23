@@ -14,7 +14,7 @@ Every PR that ships carries a typed changeset: see the `changeset` skill. With n
 ## Cutting a release
 
 1. `git switch develop && git pull`
-2. `pnpm release:pr --dry-run`: checks that `develop` is clean, up to date and contains `main`, and that no release PR is open, then prints the title and body. On `error:`, stop and report it; don't work around it.
+2. `pnpm release:pr --dry-run`: checks that `develop` is clean, up to date and contains `main`, and that no release PR is open, then prints the title and the body, grouped by type like the changelog. On `error:`, stop and report it; don't work around it.
 3. Show the output and **wait for the user to confirm**.
 4. `pnpm release:pr`: opens the PR `develop` → `main` and prints its URL.
 5. When the user says to merge: `gh pr merge <url> --merge`. Never squash: it breaks the back-merge to `develop`.

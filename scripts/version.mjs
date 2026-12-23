@@ -9,16 +9,9 @@
 // GITHUB_TOKEN for the changelog's PR and commit links.
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { parse, SECTIONS } from "./sections.mjs";
 
 const APPS = ["core", "ui"];
-// Changeset summary prefix → CHANGELOG.md section, in order.
-const SECTIONS = [
-  ["feat", "Features"],
-  ["bug", "Bug fixes"],
-  ["security", "Security"],
-  ["bump", "Dependencies"],
-  ["", "Other changes"],
-];
 
 const read = (file) => readFileSync(file, "utf8");
 const edit = (file, fn) => writeFileSync(file, fn(read(file)));
@@ -42,9 +35,7 @@ const sections = (changelog) => {
       breaking = heading[1] === "Major";
       entry = null;
     } else if (line.startsWith("- ")) {
-      const [, type = "", text] = line
-        .slice(2)
-        .match(/^(?:(feat|bug|security|bump):\s*)?(.*)$/);
+      const [type, text] = parse(line.slice(2));
       entry = [`- ${breaking ? "**Breaking:** " : ""}${text}`];
       groups[type].push(entry);
     } else if (entry && line.startsWith("  ")) {

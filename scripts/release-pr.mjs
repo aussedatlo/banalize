@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parse, SECTIONS } from "./sections.mjs";
 
 const APPS = ["core", "ui"];
 const dryRun = process.argv.includes("--dry-run");
@@ -67,9 +68,34 @@ run("pnpm", ["exec", "changeset", "status", "--output", planFile], {
 const plan = JSON.parse(readFileSync(planFile, "utf8"));
 rmSync(tmp, { recursive: true, force: true });
 
-const summaries = new Map(
-  plan.changesets.map((c) => [c.id, c.summary.trim().split("\n")[0]]),
-);
+const changesets = new Map(plan.changesets.map((c) => [c.id, c]));
+const RANK = { major: 0, minor: 1, patch: 2 };
+
+// One app's changes, grouped like its CHANGELOG.md: by type, major first and
+// marked **Breaking:**, first summary line only.
+const changes = (release) => {
+  const entries = release.changesets
+    .map((id) => {
+      const c = changesets.get(id);
+      const bump = c.releases.find((r) => r.name === release.name).type;
+      const [type, text] = parse(c.summary.trim().split("\n")[0]);
+      return { type, bump, text };
+    })
+    .sort((a, b) => RANK[a.bump] - RANK[b.bump]);
+  return SECTIONS.flatMap(([type, title]) => {
+    const group = entries.filter((e) => e.type === type);
+    return group.length
+      ? [
+          "",
+          `**${title}**`,
+          "",
+          ...group.map(
+            (e) => `- ${e.bump === "major" ? "**Breaking:** " : ""}${e.text}`,
+          ),
+        ]
+      : [];
+  });
+};
 const releases = APPS.flatMap((app) => {
   const release = plan.releases.find((r) => r.name === `@banalize/${app}`);
   return release && release.newVersion !== release.oldVersion
@@ -88,10 +114,10 @@ const body = [
   "## What",
   "",
   ...releases.flatMap((r) => [
-    `- ${r.app} ${r.oldVersion} → ${r.newVersion} (${r.type})`,
-    ...r.changesets.map((id) => `  - ${summaries.get(id)}`),
+    `### ${r.app} ${r.oldVersion} → ${r.newVersion} (${r.type})`,
+    ...changes(r),
+    "",
   ]),
-  "",
   "Merge with a merge commit: the Release workflow then versions, tags, publishes the images and merges main back into develop.",
   "",
 ].join("\n");
