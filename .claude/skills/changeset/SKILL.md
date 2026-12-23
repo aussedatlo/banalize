@@ -35,14 +35,17 @@ There is no Dependabot: the bot (or you) does this, one package per branch and P
    - npm direct, beyond the range: `pnpm --filter <workspace> add <pkg>@<version> --config.minimum-release-age=4320`
    - npm transitive (vulnerability): add `"<pkg>@<vulnerable range>": "^<patched>"` to `pnpm.overrides` in the root `package.json`, then `pnpm install --config.minimum-release-age=4320`
    - cargo: `cargo update -p <crate> --precise <version>`, or raise the requirement in `apps/core/Cargo.toml` then `cargo update -w`. Commit `Cargo.lock` too.
-4. Changeset from the `app` field: `core` or `ui` get `security` or `bump`; `ui (dev)` only if it changes the built image (vite, build plugins); `none` (root, `packages/*`, `apps/e2e`: tooling) gets none, and the PR ends with `No changeset: tooling only`.
+4. Changeset: the scripts only report `dependents` (`path`, `type`, `via`); this step decides. One changeset per app, `security` for an alert and `bump` otherwise:
+   - `path` `apps/core` or `apps/ui` with `type` `dependencies` (or cargo `build-dependencies`): that app.
+   - `apps/ui` with `devDependencies`: `ui` only if it changes the built image (vite, build plugins), else none.
+   - Anything else (`.` the root, `packages/*`, `apps/e2e`, `apps/core` `dev-dependencies`): none, and the PR ends with `No changeset: tooling only`.
 5. `pnpm typecheck && pnpm lint && pnpm build` (and `cargo build` for core), then commit and open the PR (`commit` and `pr` skills). A security PR's Why names the advisory (GHSA id).
 
 ### Docker images
 
-`pnpm deps:images --json` lists the `FROM` images of every Dockerfile tracked by git, so a new Dockerfile needs nothing. `app` is `<x>` for `apps/<x>/Dockerfile` (published as `ghcr.io/<owner>/banalize-<x>`), `none` for any other. With `trivy` installed it also scans each app's published `:latest` image; without it, `published[].vulns` is `null`.
+`pnpm deps:images --json` lists the `FROM` images of every Dockerfile tracked by git, so a new Dockerfile needs nothing. The `--published` options in `package.json` name the image each app's Dockerfile builds (`apps/<x>/Dockerfile` → `ghcr.io/aussedatlo/banalize-<x>:latest`): add one there for a new app. For those, `rebuild` compares the runtime base with the published image and, with `trivy` installed, `published[].vulns` lists its vulnerabilities (`null` without trivy). A change to `apps/<x>/Dockerfile` gets a changeset for `<x>`; any other Dockerfile gets none.
 
 - `newer` set: bump the tag in that Dockerfile, branch `bump/<image>`, `bump` changeset for its app. Leave `node` and `rust` to `.github/workflows/update-toolchain.yml`, which bumps them daily with its changeset. Report major tags instead of doing them unless asked.
-- `newer` is `"-"` (named tag such as `trixie-slim`): report when a newer release exists; don't change it unless asked.
+- `newer` is `null` (named tag such as `trixie-slim`): report when a newer release exists; don't change it unless asked.
 - `rebuild: true` with HIGH or CRITICAL `fixed` vulnerabilities: the base was rebuilt after the published image, likely with the fix, and only a release ships it. Open a PR with only a `security` changeset, `Rebuild on the updated <image> base image`.
 - Fixed upstream but `rebuild` false: the base tag doesn't ship the fix yet. Report it; don't add package upgrades to a Dockerfile unless asked.

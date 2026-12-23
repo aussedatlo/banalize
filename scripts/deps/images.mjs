@@ -1,34 +1,35 @@
 #!/usr/bin/env node
-// List the base images of every Dockerfile in the repo, with newer tags and
-// whether a shipped image is older than its base.
+// List the base images of every Dockerfile tracked by git, with newer tags,
+// and compare them with the images built from those Dockerfiles.
 //
-//   pnpm deps:images          tables
-//   pnpm deps:images --json   the same as JSON, for a bot
+//   node images.mjs                                     table
+//   node images.mjs --json                              the same as JSON
+//   node images.mjs --published=<Dockerfile>=<image>    repeatable
 //
-// Dockerfiles come from `git ls-files`, so a new one is picked up as is.
-// app: <x> for apps/<x>/Dockerfile, the image the Release workflow publishes
-// as ghcr.io/<owner>/banalize-<x>; "none" for any other (Dockerfile.coverage).
 // newer: the highest tag of the same shape (26-slim → 27-slim, 1.100.1 →
-// 1.101.0); "-" for a named tag (trixie-slim, latest), to check by hand.
-// built: when the tag's current image was built (linux/amd64), "-" if unknown.
-// rebuild: the runtime base was rebuilt after the published image, so the
-// published image lacks its fixes until the app's next release.
-// vulns: with trivy installed, scans each app's published image (:latest).
-// fixed: a fixed version exists upstream. A release only picks it up once the
-// base image ships it ("rebuild" yes); until then it needs a newer base tag or
-// a package upgrade in the Dockerfile.
-import { execFileSync, spawnSync } from "node:child_process";
+// 1.101.0); null for a named tag (trixie-slim, latest), to check by hand.
+// built: when the tag's current image was built (linux/amd64), null if unknown.
+// --published names the image built from a Dockerfile. For each one:
+// rebuild: its runtime base was rebuilt after it, so it lacks the base's
+// latest fixes until it is built again; vulns: with trivy installed, the
+// vulnerabilities trivy finds in it (fixed: a fixed version exists upstream,
+// which a rebuild only picks up once the base ships it).
+// Talks to the registries directly (anonymous pull tokens): public images only.
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
+import { fail, files, options, output, table } from "./lib.mjs";
 
-const json = process.argv.includes("--json");
-const run = (cmd, args) =>
-  execFileSync(cmd, args, { encoding: "utf8", maxBuffer: 256 << 20 }).trim();
-
-process.chdir(run("git", ["rev-parse", "--show-toplevel"]));
-const owner = run("git", ["remote", "get-url", "origin"])
-  .match(/github\.com[:/]([^/]+)\//)?.[1]
-  .toLowerCase();
+const published = new Map(
+  options("published").map((o) => {
+    const i = o.indexOf("=");
+    if (i < 1)
+      fail(`invalid --published "${o}", expected <Dockerfile>=<image>`);
+    return [o.slice(0, i), o.slice(i + 1)];
+  }),
+);
+for (const file of published.keys())
+  if (!files.includes(file)) fail(`--published: ${file} isn't tracked by git`);
 
 // Registry API (anonymous pull token on the first 401), any v2 registry.
 const tokens = new Map();
@@ -82,10 +83,13 @@ const tags = async (ref) => {
 const built = async (ref, tag) => {
   let m = await (await get(ref, `manifests/${tag}`)).json();
   if (m.manifests) {
-    const amd64 = m.manifests.find(
-      (x) => x.platform?.os === "linux" && x.platform?.architecture === "amd64",
-    );
-    m = await (await get(ref, `manifests/${amd64.digest}`)).json();
+    const images = m.manifests.filter((x) => x.platform?.os !== "unknown");
+    const pick =
+      images.find(
+        (x) =>
+          x.platform?.os === "linux" && x.platform?.architecture === "amd64",
+      ) ?? images[0];
+    m = await (await get(ref, `manifests/${pick.digest}`)).json();
   }
   const config = await (
     await get(ref, `blobs/${m.config.digest}`, "application/json")
@@ -139,13 +143,11 @@ const newer = (tag, list) => {
 };
 
 // FROM lines of each Dockerfile, skipping stage references and scratch.
-const files = run("git", ["ls-files"])
-  .split("\n")
-  .filter((f) =>
-    /^(Dockerfile|Containerfile)(\..+)?$|\.Dockerfile$/i.test(basename(f)),
-  );
+const dockerfiles = files.filter((f) =>
+  /^(Dockerfile|Containerfile)(\..+)?$|\.Dockerfile$/i.test(basename(f)),
+);
 const rows = [];
-for (const file of files) {
+for (const file of dockerfiles) {
   const lines = readFileSync(file, "utf8").replace(/\\\n/g, " ").split("\n");
   const args = {};
   const stages = new Set();
@@ -159,60 +161,59 @@ for (const file of files) {
     froms.push({ image, external: !stages.has(image) && image !== "scratch" });
     if (from[2]) stages.add(from[2]);
   }
-  const app = file.match(/^apps\/([^/]+)\/Dockerfile$/)?.[1] ?? "none";
   froms.forEach(({ image, external }, i) => {
     if (external)
       rows.push({
         file,
-        app,
         stage: i === froms.length - 1 ? "runtime" : "build",
         image,
+        newer: null,
+        built: null,
+        published: published.get(file) ?? null,
+        rebuild: null,
       });
   });
 }
 
-// Registry lookups, one per image name and per published app image.
-const tagLists = new Map();
-const published = new Map();
+// Registry lookups: tags once per image name, build dates once per image.
+const cache = new Map();
+const once = (key, fn) => {
+  if (!cache.has(key)) cache.set(key, fn());
+  return cache.get(key);
+};
 await Promise.all(
   rows.map(async (row) => {
     const ref = parseRef(row.image);
     try {
-      if (!tagLists.has(ref.name)) tagLists.set(ref.name, tags(ref));
-      row.newer = newer(ref.tag, await tagLists.get(ref.name));
-      row.built = await built(ref, ref.tag);
+      row.newer = newer(
+        ref.tag,
+        await once(`tags ${ref.name}`, () => tags(ref)),
+      );
+      row.built = await once(row.image, () => built(ref, ref.tag));
     } catch (e) {
       row.error = e.message;
     }
-    if (row.app === "none" || row.stage !== "runtime" || !owner) return;
-    const image = `ghcr.io/${owner}/banalize-${row.app}:latest`;
-    if (!published.has(image))
-      published.set(
-        image,
-        built(parseRef(image), "latest").catch(() => null),
-      );
-    const at = await published.get(image);
-    row.published = at;
+    if (row.stage !== "runtime" || !row.published) return;
+    const at = await once(row.published, () => {
+      const p = parseRef(row.published);
+      return built(p, p.tag).catch(() => null);
+    });
     row.rebuild = at && row.built ? row.built > at : null;
   }),
 );
 
-// Vulnerabilities in each published app image, if trivy is installed.
-const apps = [
-  ...new Set(rows.filter((r) => r.app !== "none").map((r) => r.app)),
-];
+// Vulnerabilities in each published image, if trivy is installed.
 const hasTrivy = spawnSync("trivy", ["--version"]).status === 0;
-const vulns = apps.map((app) => {
-  const image = `ghcr.io/${owner}/banalize-${app}:latest`;
-  if (!hasTrivy) return { app, image, vulns: null };
+const scans = [...published].map(([file, image]) => {
+  if (!hasTrivy) return { file, image, vulns: null };
   const out = spawnSync(
     "trivy",
     ["image", "--quiet", "--format", "json", "--scanners", "vuln", image],
     { encoding: "utf8", maxBuffer: 256 << 20 },
   );
   if (out.status !== 0)
-    return { app, image, vulns: null, error: out.stderr.trim() };
-  const found = (JSON.parse(out.stdout).Results ?? []).flatMap((r) =>
+    return { file, image, vulns: null, error: out.stderr.trim() };
+  const vulns = (JSON.parse(out.stdout).Results ?? []).flatMap((r) =>
     (r.Vulnerabilities ?? []).map((v) => ({
       id: v.VulnerabilityID,
       severity: v.Severity,
@@ -222,35 +223,15 @@ const vulns = apps.map((app) => {
       target: r.Target,
     })),
   );
-  return { app, image, vulns: found };
+  return { file, image, vulns };
 });
 
-if (json) {
-  console.log(JSON.stringify({ images: rows, published: vulns }, null, 2));
-} else {
-  report();
-}
-
-function report() {
-  const day = (iso) => (iso ? iso.slice(0, 10) : "-");
-  const table = (head, body) => {
-    const all = [head, ...body];
-    const w = head.map((_, i) =>
-      Math.max(...all.map((r) => String(r[i]).length)),
-    );
-    for (const r of all)
-      console.log(
-        r
-          .map((c, i) => String(c).padEnd(w[i]))
-          .join("  ")
-          .trimEnd(),
-      );
-  };
+await output({ images: rows, published: scans }, () => {
+  const day = (iso) => iso?.slice(0, 10) ?? "-";
   table(
-    ["file", "app", "stage", "image", "newer", "built", "rebuild"],
+    ["file", "stage", "image", "newer", "built", "rebuild"],
     rows.map((r) => [
       r.file,
-      r.app,
       r.stage,
       r.image,
       r.error
@@ -259,30 +240,27 @@ function report() {
           ? "-"
           : r.newer || "up to date",
       day(r.built),
-      r.rebuild == null
-        ? "-"
-        : r.rebuild
-          ? `yes (published ${day(r.published)})`
-          : "no",
+      r.rebuild === null ? "-" : r.rebuild ? "yes" : "no",
     ]),
   );
+  if (!published.size) return;
   console.log("");
-  if (!hasTrivy) {
-    console.log("Vulnerabilities: install trivy to scan the published images.");
-  } else {
-    const SEV = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
-    table(
-      ["image", ...SEV.map((s) => s.toLowerCase()), "total", "fixable"],
-      vulns.map((v) =>
-        v.vulns
-          ? [
-              v.image,
-              ...SEV.map((s) => v.vulns.filter((x) => x.severity === s).length),
-              v.vulns.length,
-              v.vulns.filter((x) => x.fixed).length,
-            ]
-          : [v.image, `error: ${v.error ?? "scan failed"}`],
-      ),
+  if (!hasTrivy)
+    return console.log(
+      "Vulnerabilities: install trivy to scan the published images.",
     );
-  }
-}
+  const SEV = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
+  table(
+    ["image", ...SEV.map((s) => s.toLowerCase()), "total", "fixed"],
+    scans.map((s) =>
+      s.vulns
+        ? [
+            s.image,
+            ...SEV.map((x) => s.vulns.filter((v) => v.severity === x).length),
+            s.vulns.length,
+            s.vulns.filter((v) => v.fixed).length,
+          ]
+        : [s.image, `error: ${s.error ?? "scan failed"}`, "", "", "", "", ""],
+    ),
+  );
+});
