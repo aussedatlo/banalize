@@ -26,7 +26,7 @@ pnpm changeset:add <core|ui|core,ui> <feat|bug|security|bump> "<summary>" [--maj
 
 ## Dependency updates
 
-There is no Dependabot: the bot (or you) does this, one package per branch and PR, from an up-to-date `develop`. Packages released together share one PR: `react` + `react-dom` (and their `@types`), `@typescript-eslint/*`. Every workspace is covered: the root, `apps/*` and `packages/*` (shared eslint, stylelint and TypeScript configs).
+Renovate (`renovate.json`) opens the npm, cargo and Docker PRs with their changesets (`scripts/deps/bot-changeset.mjs` applies step 4: change both together). Majors and `0.x` minors wait for a tick in its dependency dashboard issue. The steps below are for what it doesn't do, such as transitive vulnerabilities and image rebuilds: one package per branch and PR, from an up-to-date `develop`. Packages released together share one PR: `react` + `react-dom` (and their `@types`), `@typescript-eslint/*`. Every workspace is covered: the root, `apps/*` and `packages/*` (shared eslint, stylelint and TypeScript configs).
 
 1. `git switch develop && git pull && pnpm install`
 2. `pnpm deps:vulns --json`: open alerts first, any app. Then `pnpm deps:outdated --json`: do the `wanted` updates (newest in range); report `major` ones (`latest` beyond the range) instead of doing them unless asked. Then `pnpm deps:images --json` (Docker images, below).
