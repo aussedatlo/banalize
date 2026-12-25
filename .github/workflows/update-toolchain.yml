@@ -2,10 +2,9 @@ name: Update toolchain
 
 # Daily bump of the proto toolchain (.prototools), mirrored into every other
 # place that pins the same versions, opened as a single PR against develop.
-# Dependabot has no proto ecosystem, so this fills the gap.
 on:
   schedule:
-    - cron: "0 6 * * *" # daily, same 07:00 Paris slot as dependabot (UTC, so 08:00 in summer)
+    - cron: "0 6 * * *" # daily, 07:00 Paris (UTC, so 08:00 in summer)
   workflow_dispatch:
 
 permissions:
