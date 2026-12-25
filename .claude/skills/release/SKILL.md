@@ -1,6 +1,6 @@
 ---
 name: release
-description: Release process for this repo (changesets, develop → main, GHCR images). Use when adding a changeset, preparing or checking a release, or bumping a dependency.
+description: Release process for this repo (develop → main, GHCR images). Use when preparing or checking a release.
 ---
 
 # Release
@@ -9,31 +9,21 @@ Core and ui are versioned independently with changesets. PRs target `develop`; `
 
 ## Changesets
 
-Any PR that should ship needs one:
-
-```sh
-pnpm changeset:add <core|ui|core,ui> <patch|minor|major> "<summary>"
-```
-
-- `patch` for fixes and dependency updates, `minor` for features, `major` for breaking changes.
-- The summary is the changelog entry: one line, no trailing period. The script rejects anything else.
-- No changeset for CI, tests, docs or tooling. They ship with the next release.
-- A breaking core API change needs a ui changeset too.
-- Commit the file it prints with the change.
+Every PR that ships carries a typed changeset: see the `changeset` skill. With none on `develop`, nothing is released.
 
 ## Cutting a release
 
 1. `git switch develop && git pull`
-2. `pnpm release:pr --dry-run`: checks that `develop` is clean, up to date and contains `main`, and that no release PR is open, then prints the title and body. On `error:`, stop and report it; don't work around it.
+2. `pnpm release:pr --dry-run`: checks that `develop` is clean, up to date and contains `main`, and that no release PR is open, then prints the title and the body, grouped by type like the changelog. On `error:`, stop and report it; don't work around it.
 3. Show the output and **wait for the user to confirm**.
 4. `pnpm release:pr`: opens the PR `develop` → `main` and prints its URL.
 5. When the user says to merge: `gh pr merge <url> --merge`. Never squash: it breaks the back-merge to `develop`.
 
-The Release workflow (`.github/workflows/release.yml`) then runs `scripts/version.sh` and:
+The Release workflow (`.github/workflows/release.yml`) then runs `scripts/version.mjs` and:
 
 - commits `🔖 (release): …` on `main` and tags `<app>-vX.Y.Z`
 - pushes `ghcr.io/aussedatlo/banalize-<app>:X.Y.Z` (plus `X.Y`, `X`, `latest`)
-- creates the GitHub release from the app's `CHANGELOG.md`
+- writes each `CHANGELOG.md` section grouped by type (Features, Bug fixes, Security, Dependencies) and creates the GitHub release from it
 - merges `main` back into `develop`
 
 ## Checks after a release
@@ -48,6 +38,6 @@ Report the run result, the new tags and releases, and that `.changeset/` holds o
 
 ## Pitfalls
 
-- Never edit versions or `CHANGELOG.md` by hand. `version.sh` also mirrors the core version into `Cargo.toml` and `Cargo.lock`.
-- Dependabot rejects packages published less than 3 days ago. Add new dependencies with `pnpm add … --config.minimum-release-age=4320`.
+- Never edit versions or `CHANGELOG.md` by hand. `version.mjs` also mirrors the core version into `Cargo.toml` and `Cargo.lock`.
 - GHCR packages are private when first created. Make them public once in the package settings.
+- Base image fixes reach the published images only through a release. `pnpm deps:images` shows `rebuild: yes` when a runtime base was rebuilt after the published image.

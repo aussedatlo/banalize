@@ -58,7 +58,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          released=$(scripts/version.sh)
+          released=$(node scripts/version.mjs)
           if [ -z "$released" ]; then
             echo "No changeset to release."
             echo "apps=[]" >> "$GITHUB_OUTPUT"
