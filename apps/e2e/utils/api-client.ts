@@ -36,6 +36,15 @@ export interface MatchEvent {
   line: string;
 }
 
+/** Mirrors the core's IpStatsResponse (one row of the Offenders leaderboard). */
+export interface IpStats {
+  ip: string;
+  match_count: number;
+  ban_count: number;
+  config_ids: string[];
+  last_seen: number;
+}
+
 export interface NotifierConfig {
   id: string;
   events: string[];
@@ -126,6 +135,10 @@ export class ApiClient {
 
   listMatches(): Promise<MatchEvent[]> {
     return this.json<MatchEvent[]>("/api/matches");
+  }
+
+  getIpStats(): Promise<IpStats[]> {
+    return this.json<IpStats[]>("/api/ips/stats");
   }
 
   listNotifiers(): Promise<NotifierConfig[]> {

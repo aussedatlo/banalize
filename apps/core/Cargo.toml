@@ -12,7 +12,7 @@ tokio = { version = "1.35", features = ["full"] }
 rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
 
 # Regex (fancy-regex for look-around support)
-fancy-regex = "0.21"
+fancy-regex = "0.22"
 
 # Watchers
 linemux = "0.3"

@@ -1,0 +1,93 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "One PR per package, following .claude/skills/changeset. Node, Rust, npm and pnpm versions belong to update-toolchain.yml.",
+  "extends": [":dependencyDashboard", "workarounds:all", "replacements:all"],
+  "enabledManagers": ["npm", "cargo", "dockerfile", "docker-compose"],
+  "timezone": "Europe/Paris",
+  "schedule": ["* 7-8 * * *"],
+  "minimumReleaseAge": "3 days",
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 10,
+  "labels": ["dependencies"],
+
+  "branchPrefix": "bump/",
+  "branchTopic": "{{{depNameSanitized}}}",
+  "semanticCommits": "disabled",
+  "commitMessagePrefix": "⬆️ (deps):",
+  "commitMessageAction": "bump",
+  "commitMessageTopic": "{{{depName}}}",
+  "commitMessageExtra": "from {{{displayFrom}}} to {{{displayTo}}}",
+  "prHeader": "## Why\n\nKeep dependencies current.\n\n## What",
+  "prBodyTemplate": "{{{header}}}{{{table}}}{{{warnings}}}{{{notes}}}{{{changelogs}}}{{{controls}}}{{{footer}}}",
+  "prFooter": "The changeset, when the update ships in core or ui, comes from `scripts/deps/bot-changeset.mjs`. No changeset: tooling only.",
+
+  "postUpgradeTasks": {
+    "commands": ["node scripts/deps/bot-changeset.mjs"],
+    "dataFileTemplate": "[{{#each upgrades}}{{#unless @first}},{{/unless}}{\"manager\":\"{{{manager}}}\",\"packageFile\":\"{{{packageFile}}}\",\"depType\":\"{{{depType}}}\",\"depName\":\"{{{depName}}}\",\"from\":\"{{{displayFrom}}}\",\"to\":\"{{{displayTo}}}\",\"security\":\"{{{isVulnerabilityAlert}}}\"}{{/each}}]",
+    "fileFilters": [".changeset/*.md"],
+    "executionMode": "branch"
+  },
+
+  "vulnerabilityAlerts": {
+    "branchPrefix": "security/",
+    "branchTopic": "{{{depNameSanitized}}}",
+    "commitMessagePrefix": "🔒️ (deps):",
+    "commitMessageSuffix": "",
+    "minimumReleaseAge": "3 days"
+  },
+
+  "packageRules": [
+    {
+      "description": "Plain package names in titles, without \"Rust crate\" or \"Docker tag\"",
+      "matchManagers": ["cargo", "dockerfile", "docker-compose"],
+      "commitMessageTopic": "{{{depName}}}"
+    },
+    {
+      "description": "Toolchain: update-toolchain.yml bumps these everywhere at once",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["packageManager", "engines"],
+      "enabled": false
+    },
+    {
+      "description": "Toolchain images: same",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["node", "rust"],
+      "enabled": false
+    },
+    {
+      "description": "Majors wait for a tick in the dependency dashboard",
+      "matchUpdateTypes": ["major"],
+      "branchTopic": "{{{depNameSanitized}}}-{{{newMajor}}}",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "So do 0.x minors, which are breaking in semver",
+      "matchManagers": ["npm", "cargo"],
+      "matchCurrentVersion": "/^0\\./",
+      "matchUpdateTypes": ["minor"],
+      "branchTopic": "{{{depNameSanitized}}}-0.{{{newMinor}}}",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Released together",
+      "groupName": "react",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["react", "react-dom", "@types/react", "@types/react-dom"],
+      "group": { "commitMessageTopic": "react and react-dom", "commitMessageExtra": "" }
+    },
+    {
+      "description": "Released together",
+      "groupName": "typescript-eslint",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["@typescript-eslint/*"]
+    },
+    {
+      "description": "Released together",
+      "groupName": "tailwindcss",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["tailwindcss", "@tailwindcss/*"]
+    },
+    { "matchManagers": ["npm"], "addLabels": ["npm"] },
+    { "matchManagers": ["cargo"], "addLabels": ["rust"] }
+  ]
+}

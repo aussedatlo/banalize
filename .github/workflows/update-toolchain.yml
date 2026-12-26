@@ -2,10 +2,10 @@ name: Update toolchain
 
 # Daily bump of the proto toolchain (.prototools), mirrored into every other
 # place that pins the same versions, opened as a single PR against develop.
-# Dependabot has no proto ecosystem, so this fills the gap.
+# A Rust or Node major bump changes an app's image, so it gets a bump changeset.
 on:
   schedule:
-    - cron: "0 6 * * *" # daily, same 07:00 Paris slot as dependabot (UTC, so 08:00 in summer)
+    - cron: "0 6 * * *" # daily, 07:00 Paris (UTC, so 08:00 in summer)
   workflow_dispatch:
 
 permissions:
@@ -88,6 +88,18 @@ jobs:
           proto use
           proto run pnpm -- install --lockfile-only
 
+      - name: Add changesets
+        env:
+          OLD_NODE: ${{ steps.bump.outputs.old_node }}
+          NEW_NODE: ${{ steps.bump.outputs.new_node }}
+          OLD_RUST: ${{ steps.bump.outputs.old_rust }}
+          NEW_RUST: ${{ steps.bump.outputs.new_rust }}
+        run: |
+          git diff --quiet -- apps/core/Dockerfile ||
+            node scripts/add-changeset.mjs core bump "Bump rust from $OLD_RUST to $NEW_RUST"
+          git diff --quiet -- apps/ui/Dockerfile ||
+            node scripts/add-changeset.mjs ui bump "Bump node from ${OLD_NODE%%.*} to ${NEW_NODE%%.*}"
+
       - name: Check for changes
         id: changes
         run: |
@@ -103,7 +115,8 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -C "$BRANCH"
-          git commit -am "⬆️ (deps): update proto toolchain"
+          git add -A
+          git commit -m "⬆️ (deps): update proto toolchain"
           git push --force origin "$BRANCH"
 
           body=$(printf 'Daily `proto outdated --update` run.\n\n%s\n' "$SUMMARY")

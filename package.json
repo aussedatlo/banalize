@@ -19,7 +19,12 @@
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
     "packages": "pnpm --filter={./packages/*}",
-    "changeset": "changeset"
+    "changeset": "changeset",
+    "changeset:add": "node scripts/add-changeset.mjs",
+    "release:pr": "node scripts/release-pr.mjs",
+    "deps:vulns": "node scripts/deps/vulns.mjs",
+    "deps:outdated": "node scripts/deps/outdated.mjs",
+    "deps:images": "node scripts/deps/images.mjs --published=apps/core/Dockerfile=ghcr.io/aussedatlo/banalize-core:latest --published=apps/ui/Dockerfile=ghcr.io/aussedatlo/banalize-ui:latest"
   },
   "devDependencies": {
     "@banalize/eslint-config": "workspace:*",
@@ -35,5 +40,11 @@
   "packageManager": "pnpm@10.34.10",
   "engines": {
     "node": ">=18"
+  },
+  "pnpm": {
+    "overrides": {
+      "basic-ftp@<6.2.4": "^6.2.4",
+      "terser@>=5.0.0 <5.51.3": "^5.51.3"
+    }
   }
 }

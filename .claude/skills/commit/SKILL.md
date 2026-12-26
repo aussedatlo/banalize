@@ -19,11 +19,11 @@ Format: `<gitmoji> (<scope>): <summary>`
 
   ```sh
   git commit --fixup=<sha>
-  GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash origin/main
+  GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash origin/develop
   ```
 
-- Rebase on `origin/main` instead of merging it into the branch.
-- Never rewrite `main` or already-merged commits.
+- Rebase on `origin/develop` instead of merging it into the branch.
+- Never rewrite `develop`, `main` or already-merged commits.
 
 ## Scopes
 
@@ -59,5 +59,5 @@ Full list: `pnpm gitmoji -l`.
 ```
 ✨ (ui): add match window status to the events table
 🐛 (core): fix premature unban on flat→recidive migration
-🔧 (ci): run dependabot at 7am Paris time
+🔧 (ci): cache cargo builds between pr runs
 ```

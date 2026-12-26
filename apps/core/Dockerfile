@@ -13,7 +13,7 @@ COPY apps/core ./apps/core
 
 # Build the release binary
 WORKDIR /usr/src/app
-RUN cargo build --release --package banalize-core
+RUN cargo build --release --locked --package banalize-core
 
 # Runtime stage - use newer Debian to match GLIBC version from builder
 FROM debian:trixie-slim

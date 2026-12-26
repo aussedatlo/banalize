@@ -189,7 +189,7 @@ jobs:
 
       - name: Run core e2e tests
         working-directory: apps/core
-        run: cargo test --test e2e
+        run: cargo test --locked --test e2e
 
   e2e:
     name: E2E test

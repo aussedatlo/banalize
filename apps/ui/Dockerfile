@@ -1,10 +1,15 @@
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 
 WORKDIR /usr/src/app
 
-# pnpm via corepack, pinned by the packageManager field in package.json
+# pnpm via corepack, pinned by the packageManager field in package.json.
+# Node 25+ no longer bundles corepack, so install it from npm first. The image
+# still ships yarn 1 as /opt/yarn-v* symlinked into /usr/local/bin (not an npm
+# global), which collides with corepack's yarn shims, so drop it beforehand.
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
+RUN rm -rf /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-v* \
+    && npm install -g corepack@0.37.0 \
+    && corepack enable
 
 # Workspace manifests first so dependency layers cache across source changes
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
