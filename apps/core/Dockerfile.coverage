@@ -19,7 +19,7 @@ COPY apps/core ./apps/core
 # Source-based coverage instrumentation. Debug build: faster to compile and maps
 # lines more precisely than an optimized one.
 ENV RUSTFLAGS="-C instrument-coverage"
-RUN cargo build --package banalize-core
+RUN cargo build --locked --package banalize-core
 
 # Where the instrumented binary writes raw profiles at exit (overridden at
 # runtime to the mounted /cov directory). Each process/module gets a unique file.
