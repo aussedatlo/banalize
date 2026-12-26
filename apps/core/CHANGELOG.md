@@ -1,5 +1,20 @@
 # @banalize/core
 
+## 2.0.2
+
+### Dependencies
+
+- Bump axum from 0.8.7 to 0.8.9 ([#465](https://github.com/aussedatlo/banalize/pull/465))
+- Bump serde from 1.0.228 to 1.0.230 ([#470](https://github.com/aussedatlo/banalize/pull/470))
+- Bump anyhow from 1.0.100 to 1.0.105 ([#464](https://github.com/aussedatlo/banalize/pull/464))
+- Bump futures-core from 0.3.31 to 0.3.34 ([#468](https://github.com/aussedatlo/banalize/pull/468))
+- Bump serde_json from 1.0.145 to 1.0.157 ([#471](https://github.com/aussedatlo/banalize/pull/471))
+- Bump tower from 0.5.2 to 0.5.3 ([#473](https://github.com/aussedatlo/banalize/pull/473))
+- Bump fancy-regex from 0.21 to 0.22 ([#456](https://github.com/aussedatlo/banalize/pull/456))
+- Bump crossbeam-channel from 0.5.15 to 0.5.17 ([#466](https://github.com/aussedatlo/banalize/pull/466))
+- Bump tokio-stream from 0.1.18 to 0.1.19 ([#472](https://github.com/aussedatlo/banalize/pull/472))
+- Bump lettre from 0.11.22 to 0.11.26 ([#469](https://github.com/aussedatlo/banalize/pull/469))
+
 ## 2.0.1
 
 ### Patch Changes

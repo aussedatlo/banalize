@@ -1,5 +1,16 @@
 # @banalize/ui
 
+## 2.0.2
+
+### Dependencies
+
+- Bump @radix-ui/react-select from 2.4.4 to 2.5.1 ([#440](https://github.com/aussedatlo/banalize/pull/440))
+- Bump @radix-ui/react-separator from 1.2.3 to 1.2.4 ([#438](https://github.com/aussedatlo/banalize/pull/438))
+- Bump d3-geo from 3.1.1 to 3.1.2 ([#467](https://github.com/aussedatlo/banalize/pull/467))
+- Bump node from 22-slim to 26-slim ([#455](https://github.com/aussedatlo/banalize/pull/455))
+- Bump vite from 8.4.3 to 8.4.5 ([#459](https://github.com/aussedatlo/banalize/pull/459))
+- Bump @tanstack/react-query from 5.108.7 to 5.108.9 ([#450](https://github.com/aussedatlo/banalize/pull/450))
+
 ## 2.0.1
 
 ### Patch Changes
