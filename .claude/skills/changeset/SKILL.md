@@ -19,6 +19,7 @@ pnpm changeset:add <core|ui|core,ui> <feat|bug|security|bump> "<summary>" [--maj
 ```
 
 - The summary is the changelog line: one line, no trailing period, without the type. Updates read `Bump <pkg> from <a> to <b>`.
+- It writes `.changeset/<apps>-<type>-<random words>.md` (`ui-bump-silly-owls-love.md`), so `ls .changeset/core-*` or `.changeset/*-security-*` finds them by app or type.
 - `--major` for a breaking change. A breaking core API change needs a ui changeset too.
 - A changeset added after its PR merged takes `--pr=<n>`, so the changelog links that PR.
 - No changeset for CI, tests, docs or tooling. Never write or edit `.changeset/*.md` by hand.

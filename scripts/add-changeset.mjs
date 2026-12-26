@@ -7,7 +7,9 @@
 // prefixes the summary ("feat: Add …"), which scripts/version.mjs
 // turns into CHANGELOG.md sections. The summary is one line, no trailing
 // period. --pr links the changelog line to PR #<n> instead of the PR that adds
-// the changeset (for one added after its PR merged). Prints the file it wrote.
+// the changeset (for one added after its PR merged). Writes
+// .changeset/<apps>-<type>-<random words>.md and prints its path.
+import { randomInt } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -47,17 +49,21 @@ if (/^(feat|bug|security|bump):/i.test(text))
   fail("the summary must not repeat the type");
 
 const bump = major ? "major" : TYPES[type];
-const slug = text
-  .toLowerCase()
-  .replace(/[^a-z0-9]+/g, "-")
-  .split("-")
-  .filter((w, i) => w && !(i === 0 && w === type))
-  .slice(0, 6)
-  .join("-");
+// Random words, as `changeset` names its files: <apps>-<type>-<adj>-<noun>-<verb>.
+const WORDS = [
+  "brave calm clever eager fancy gentle happy honest jolly kind lazy lucky merry nice proud quiet rare shiny silly swift tall tidy warm wise young bold bright cool fresh funny great",
+  "ants bears birds cats cows crabs deer dogs ducks eels foxes frogs geese goats hawks lions mice moles owls pandas pigs rats seals sheep snails swans tigers toads wolves yaks bees",
+  "add bake bow call camp care chew clap cry dance dream drive eat fly hide hope jump kick laugh learn love move nap play pull read relax rest run sing smile swim talk walk wave",
+].map((list) => list.split(" "));
 const dir = fileURLToPath(new URL("../.changeset/", import.meta.url));
-const base = `${apps.join("-")}-${type}-${slug}`;
-let name = base;
-for (let i = 2; existsSync(`${dir}${name}.md`); i++) name = `${base}-${i}`;
+let name;
+do {
+  name = [
+    apps.join("-"),
+    type,
+    ...WORDS.map((list) => list[randomInt(list.length)]),
+  ].join("-");
+} while (existsSync(`${dir}${name}.md`));
 
 const frontmatter = [
   ...APPS.filter((app) => apps.includes(app)).map(
