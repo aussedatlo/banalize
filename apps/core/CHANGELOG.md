@@ -1,5 +1,16 @@
 # @banalize/core
 
+## 2.0.3
+
+### Dependencies
+
+- Bump uuid from 1.18.1 to 1.30.0 ([#491](https://github.com/aussedatlo/banalize/pull/491))
+- Bump tokio from 1.48.0 to 1.55.0 ([#490](https://github.com/aussedatlo/banalize/pull/490))
+- Bump ipnet from 2.11.0 to 2.12.3 ([#483](https://github.com/aussedatlo/banalize/pull/483))
+- Bump tower-http from 0.7.0 to 0.7.1 ([#478](https://github.com/aussedatlo/banalize/pull/478))
+- Bump tracing-subscriber from 0.3.20 to 0.3.24 ([#480](https://github.com/aussedatlo/banalize/pull/480))
+- Bump tracing from 0.1.41 to 0.1.45 ([#479](https://github.com/aussedatlo/banalize/pull/479))
+
 ## 2.0.2
 
 ### Dependencies

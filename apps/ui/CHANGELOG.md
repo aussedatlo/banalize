@@ -1,5 +1,14 @@
 # @banalize/ui
 
+## 2.0.3
+
+### Dependencies
+
+- Bump react from 19.2.7 to 19.3.1, react-dom from 19.2.7 to 19.3.1 ([#485](https://github.com/aussedatlo/banalize/pull/485))
+- Bump vite from 8.4.5 to 8.4.6 ([#481](https://github.com/aussedatlo/banalize/pull/481))
+- Bump @vitejs/plugin-react from 6.3.1 to 6.4.0 ([#482](https://github.com/aussedatlo/banalize/pull/482))
+- Bump lucide-react from 1.94.0 to 1.96.0 ([#484](https://github.com/aussedatlo/banalize/pull/484))
+
 ## 2.0.2
 
 ### Dependencies
