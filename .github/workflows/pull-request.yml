@@ -180,7 +180,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.100.1 # kept in sync with .prototools by update-toolchain.yml
+          toolchain: 1.101.0 # kept in sync with .prototools by update-toolchain.yml
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
