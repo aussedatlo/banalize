@@ -37,7 +37,7 @@
     "prettier-plugin-organize-imports": "^4.3.0",
     "turbo": "2.11.17"
   },
-  "packageManager": "pnpm@10.34.10",
+  "packageManager": "pnpm@10.34.11",
   "engines": {
     "node": ">=18"
   },
